@@ -10,49 +10,57 @@
 <style>
 *{box-sizing:border-box}
 html,body{margin:0;width:100%;min-height:100%;background:#101a35}
-body{min-height:100vh;min-height:100dvh;padding:12px 0;display:flex;justify-content:center;align-items:center;overflow:auto;touch-action:none;user-select:none;-webkit-user-select:none;font-family:Arial,sans-serif}
-#gameStage{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;position:relative}
-#game{display:block;width:min(1400px,94vw,calc((100dvh - 95px)*2/3));height:auto;aspect-ratio:2/3;border-radius:18px;box-shadow:0 20px 60px rgba(0,0,0,.45);touch-action:none;cursor:pointer}
-/* Компактный размер: кнопка возвращает прежние 600 px. */
-#stageWrap.compact #game{width:min(600px,94vw,calc((100dvh - 95px)*2/3))}
+body{--page-inset:12px;min-height:100vh;min-height:100dvh;padding:var(--page-inset) 0;display:flex;justify-content:center;align-items:center;overflow:auto;touch-action:none;user-select:none;-webkit-user-select:none;font-family:Arial,sans-serif}
+#gameStage{--stage-gap:12px;--toolbar-height:105px;--field-limit:94vw;--fit-width:min(1400px,var(--field-limit),max(64px,calc((100dvh - 2 * var(--page-inset) - var(--stage-gap) - var(--toolbar-height)) * 2 / 3)));display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--stage-gap);position:relative}
+#game{display:block;width:var(--game-width,var(--fit-width));height:auto;aspect-ratio:2/3;border-radius:18px;box-shadow:0 20px 60px rgba(0,0,0,.45);touch-action:none;cursor:pointer}
+#game.noMouseCursor{cursor:none!important}
+#gameField{display:contents}
+/* Компактный режим заметно меньше даже в невысоком окне. */
+#stageWrap.compact #gameStage{--game-width:min(600px,calc(var(--fit-width) * .85))}
 #sizeButton{width:52px;height:44px;flex:0 0 auto;display:flex;align-items:center;justify-content:center;border:1px solid rgba(255,255,255,.5);border-radius:14px;background:rgba(255,255,255,.14);color:#eaf6ff;cursor:pointer}
 #sizeButton:hover{background:rgba(255,255,255,.22)}
 #sizeButton svg{display:block}
 #sizeButton .szOut{display:none}
 #stageWrap.compact #sizeButton .szIn{display:none}
 #stageWrap.compact #sizeButton .szOut{display:inline}
-#gameStage:fullscreen{width:100vw;height:100vh;height:100dvh;gap:0;background:#101a35}
-#gameStage:fullscreen #game{width:min(100vw,calc(100dvh*2/3));height:min(100dvh,calc(100vw*3/2));max-width:none;max-height:none;border-radius:0}
+#gameStage:fullscreen{width:100%;height:100%;background:#101a35}
 /* Полноэкранный режим на весь stageWrap: на широком ПК боковые панели остаются видимыми. */
 #stageWrap:fullscreen{width:100vw;height:100vh;height:100dvh;gap:0;padding:0;background:#101a35;align-items:center;justify-content:center}
-#stageWrap:fullscreen #gameStage{flex:0 1 auto}
-#stageWrap:fullscreen #game{width:min(100vw,calc((100dvh - 80px)*2/3));height:auto;max-width:none;max-height:none;border-radius:0}
+#stageWrap:fullscreen #gameStage{flex:1 1 0;min-width:0;height:100%}
 @media (min-width:1180px) and (pointer:fine){
     #stageWrap:fullscreen{gap:22px;padding:0 16px}
-    #stageWrap:fullscreen #game{width:min(calc(100vw - 556px),calc((100dvh - 80px)*2/3))}
+    #stageWrap:fullscreen #gameStage{flex:0 1 max(300px,calc((100dvh - var(--toolbar-height) - var(--stage-gap)) * 2 / 3))}
+    #gameStage{--field-limit:calc(100vw - 556px)}
+    #stageWrap:not(:fullscreen) #gameStage:not(:fullscreen){width:var(--game-width,var(--fit-width))}
+    #stageWrap:not(:fullscreen) #toolbar{width:max(300px,var(--game-width,var(--fit-width)));max-width:min(760px,var(--field-limit))}
 }
 @media (max-width:600px) and (pointer:coarse){
     #stageWrap:fullscreen{width:100vw;height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
-    #stageWrap:fullscreen #game{width:min(100vw,calc((100dvh - 80px)*2/3));height:auto;border-radius:0}
 }
 #toolbar{display:flex;gap:10px;row-gap:8px;align-items:flex-start;justify-content:center;flex-wrap:wrap;max-width:min(94vw,760px)}
+.controlHintRow{flex:0 0 100%;min-width:0}
+#controlHint{width:fit-content;max-width:min(100%,var(--hint-width,var(--fit-width)));margin:0 auto;padding:5px 9px;border:1px solid #d6edfa55;border-radius:10px;background:#142742;color:#eaf6ff;text-align:center;font:12px/1.35 'Trebuchet MS',Arial,sans-serif}
+#controlHint kbd{font:inherit;font-weight:bold;color:white}
 .toolCell{display:flex;flex-direction:column;align-items:center;gap:4px}
 .toolCap{font:8.5px 'Trebuchet MS',Arial;letter-spacing:.5px;text-transform:uppercase;color:rgba(255,255,255,.72);white-space:nowrap}
 .toolCap-w{font:8.5px 'Trebuchet MS',Arial;letter-spacing:.4px;text-transform:uppercase;color:rgba(255,255,255,.72);white-space:normal;text-align:center;line-height:1.25;max-width:104px}
 #fullscreenButton{width:52px;height:44px;flex:0 0 auto;border:1px solid rgba(255,255,255,.5);border-radius:14px;background:rgba(255,255,255,.14);color:white;font:28px Arial,sans-serif;cursor:pointer;touch-action:manipulation;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
-#soundButton{width:52px;height:44px;flex:0 0 auto;display:flex;align-items:center;justify-content:center;border:1px solid rgba(255,255,255,.5);border-radius:14px;background:rgba(255,255,255,.14);color:white;cursor:pointer;touch-action:manipulation;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);padding:0}
+#soundButton,#tutorialButton{width:52px;height:44px;flex:0 0 auto;display:flex;align-items:center;justify-content:center;border:1px solid rgba(255,255,255,.5);border-radius:14px;background:rgba(255,255,255,.14);color:white;cursor:pointer;touch-action:manipulation;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);padding:0}
+#tutorialButton{font:bold 23px 'Trebuchet MS',Arial,sans-serif}
 #soundButton svg{display:block}
 #soundButton .spkCross{display:none}
 #soundButton.muted .spkWave,#soundButton.muted .spkWave2{display:none}
 #soundButton.muted .spkCross{display:inline}
 #soundButton.muted{color:rgba(255,255,255,.55)}
-#soundButton:hover,#fullscreenButton:hover{background:rgba(255,255,255,.22)}
-#soundButton:active,#fullscreenButton:active,#resetButton:active{transform:scale(.96)}
+#soundButton:hover,#fullscreenButton:hover,#tutorialButton:hover{background:rgba(255,255,255,.22)}
+#soundButton:active,#fullscreenButton:active,#resetButton:active,#tutorialButton:active{transform:scale(.96)}
 #resetButton{width:52px;height:44px;flex:0 0 auto;display:flex;align-items:center;justify-content:center;border:1px solid rgba(255,110,110,.55);border-radius:14px;background:rgba(200,50,60,.20);color:#ffb3b8;cursor:pointer;touch-action:manipulation;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);padding:0;transition:background .15s ease,color .15s ease}
 #resetButton svg{display:block}
 #resetButton:hover{background:rgba(220,60,70,.38);color:#fff}
 #resetButton:active{transform:scale(.96)}
-#gameStage:fullscreen #toolbar{position:fixed;right:12px;bottom:max(12px,env(safe-area-inset-bottom));z-index:10}
+:is(#stageWrap,#gameStage):fullscreen #gameField{display:grid;place-items:center;align-self:stretch;flex:1 1 0;min-height:0;container-type:size}
+:is(#stageWrap,#gameStage):fullscreen #game{width:min(100cqw,calc(100cqh * 2 / 3));height:auto;max-width:none;max-height:none;border-radius:0}
+:is(#stageWrap,#gameStage):fullscreen #toolbar{flex:none;max-width:100%;padding-bottom:max(8px,env(safe-area-inset-bottom))}
 #resetOverlay{position:fixed;inset:0;z-index:200;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(6,16,32,.72);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 #resetOverlay.open{display:flex}
 #resetCard{width:min(340px,92vw);padding:22px 22px 18px;border-radius:20px;background:linear-gradient(180deg,rgba(255,255,255,.98),rgba(236,248,255,.96));border:1px solid rgba(255,255,255,.95);box-shadow:0 22px 60px rgba(8,30,60,.28);text-align:center;color:#0f3d5c;animation:resetIn .18s ease-out}
@@ -98,19 +106,17 @@ body{min-height:100vh;min-height:100dvh;padding:12px 0;display:flex;justify-cont
 #pauseButton,#tiltButton{display:none!important}
 @media (max-width:600px) and (pointer:coarse){
     html,body{width:100%;height:100%;min-height:100%;overflow:hidden;overscroll-behavior:none}
-    body{padding:max(6px, env(safe-area-inset-top)) 0}
-    #gameStage{width:100%;gap:8px}
-    #game{width:min(96vw,calc((100dvh - 120px)*2/3));max-height:calc(100dvh - 120px);border-radius:14px;box-shadow:0 12px 32px rgba(0,0,0,.38)}
+    body{--page-inset:max(6px, env(safe-area-inset-top))}
+    #gameStage{width:100%;--stage-gap:8px;--field-limit:96vw}
+    #game{border-radius:14px;box-shadow:0 12px 32px rgba(0,0,0,.38)}
     #fullscreenButton{display:none}
     #fsCell{display:none}
     #gameStage:fullscreen{width:100vw;height:100vh;height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
-    #gameStage:fullscreen #game{width:min(100vw,calc(100dvh*2/3));height:min(100dvh,calc(100vw*3/2));max-height:none;border-radius:0}
-    #gameStage:fullscreen #toolbar{right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom))}
 }
 @media (max-width:900px) and (pointer:coarse) and (orientation:landscape){
-    body{padding:0}
-    #gameStage{height:100dvh;gap:4px}
-    #game{width:auto;height:calc(100dvh - 54px);max-width:68vw;border-radius:10px}
+    body{--page-inset:0px}
+    #gameStage{--stage-gap:4px}
+    #game{border-radius:10px}
 }
 /* 0.6: рейтинг, настройки, туториал (светлое стекло) */
 #lbButton,#settingsButton{width:52px;height:44px;flex:0 0 auto;display:flex;align-items:center;justify-content:center;border:1px solid rgba(255,255,255,.5);border-radius:14px;background:rgba(255,255,255,.14);color:white;cursor:pointer;touch-action:manipulation;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);padding:0}
@@ -207,7 +213,38 @@ body{min-height:100vh;min-height:100dvh;padding:12px 0;display:flex;justify-cont
 .profileAchReward.done{color:#0f8a76;font-size:12px}
 .paBar{height:4px;border-radius:2px;background:rgba(15,61,92,.12);margin-top:4px;overflow:hidden}
 .paBar i{display:block;height:100%;border-radius:2px;background:#2fbfa0}
-#tutCard{width:min(330px,92vw)}
+#tutCard{box-sizing:border-box;width:min(380px,94%);max-height:88dvh}
+.tutScene{position:relative;aspect-ratio:5 / 2;border-radius:14px;background:#d6edfa url("fon.jpg") center 42% / cover;border:1px solid #a9cadc}
+.tutScene:not([hidden]).tutDiagram{display:flex;align-items:center;justify-content:center;gap:8px}
+.tutScene:has(.tutClip:not([hidden])){aspect-ratio:auto;height:clamp(128px,29dvh,176px)}
+.tutClip{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#142742;border-radius:13px}
+@media (max-height:620px){
+  #tutCard{padding-block:12px;max-height:calc(100dvh - 40px)}
+  .tutScene:has(.tutClip:not([hidden])){height:clamp(84px,22dvh,124px)}
+}
+.tutBadge{display:grid;place-items:center;min-width:36px;padding:8px;border:2px solid #fff;border-radius:12px;background:#164362;color:#fff;font-size:1.125rem;font-weight:bold;box-shadow:0 2px 6px #0f3d5c66}
+.tutCoin{width:2.5rem;aspect-ratio:1;padding:0;border-radius:50%;background:#ffcf60;color:#52380a;font-size:1rem}
+.tutHeart{background:#a52e50}
+.tutBoss{border-color:#e7d9ff;background:#49346b}
+.tutCalendar{border-top:8px solid #37a594}
+.tutConnector{color:#fff;font-size:1.4rem;font-weight:bold;text-shadow:0 1px 5px #0f3d5c}
+.tutPlatform{position:absolute;width:25%;height:10%;border-radius:8px;background:linear-gradient(#fff 38%,#9cdbef 40%,#468aaa)}
+.tutPlatformStart{left:10%;bottom:13%}
+.tutPlatformNext{right:10%;bottom:32%}
+.tutArc{position:absolute;left:22%;bottom:24%;width:55%;height:56%;border:3px dotted #0f5373;border-bottom:0;border-radius:58% 62% 0 0;transform:rotate(-10deg)}
+.tutAvatar{position:absolute;left:46%;top:7%;width:14%;aspect-ratio:1;border:2px solid #fff;border-radius:50%;object-fit:cover;box-shadow:0 2px 6px #0f3d5c66}
+#tutCard #tutText{margin:10px 0}
+.tutControls{margin:0 0 12px;font-size:.875rem}
+.tutControls p{margin:5px 0}
+.tutControls kbd,.tutTouchZones span{padding:2px 7px;border-radius:6px;border:1px solid #a9cadc;background:#fff;color:#0f3d5c;font:inherit;font-weight:bold}
+.tutTouch{display:none}
+.tutTouchZones{display:grid;grid-template-columns:3fr 4fr 3fr;gap:3px}
+.tutTouchZones span{background:#d6edfa}
+.tutTouchZones span:nth-child(2){background:#fff}
+@media (pointer:coarse){
+  .tutDesktop{display:none}
+  .tutTouch{display:block}
+}
 #tutStep{display:flex;gap:6px;justify-content:center;margin:4px 0 10px}
 #tutStep i{width:7px;height:7px;border-radius:50%;background:rgba(15,61,92,.18)}
 #tutStep i.on{background:#0f8a76}
@@ -236,8 +273,12 @@ html, body, body * {
     </div>
 </aside>
 <div id="gameStage">
-<canvas id="game" width="1600" height="2400" aria-label="Игра «Моряка Jump»"></canvas>
+<div id="gameField"><canvas id="game" width="1600" height="2400" aria-label="Игра «Моряка Jump»"></canvas></div>
 <div id="toolbar">
+    <div class="controlHintRow"><p id="controlHint">
+        <span class="tutDesktop"><kbd>←</kbd> <kbd>→</kbd> или мышь — движение<br><kbd>Пробел</kbd> или клик — второй прыжок<br>Если играешь без мыши, уведи курсор за пределы игрового поля.</span>
+        <span class="tutTouch">Удерживай край поля для движения<br>Тап по центру — второй прыжок</span>
+    </p></div>
     <div class="toolCell">
 <button id="soundButton" type="button" aria-label="Выключить звук" title="Звук включён">
         <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">
@@ -248,6 +289,10 @@ html, body, body * {
         </svg>
     </button>
     <span class="toolCap">Звук</span>
+    </div>
+    <div class="toolCell">
+        <button id="tutorialButton" type="button" aria-label="Открыть обучение" aria-haspopup="dialog" aria-controls="tutorialOverlay">?</button>
+        <span class="toolCap">Обучение</span>
     </div>
     <div class="toolCell" id="fsCell">
 <button id="fullscreenButton" type="button" aria-label="Включить полноэкранный режим">⛶</button>
@@ -402,7 +447,53 @@ html, body, body * {
     <div class="sheetCard" id="tutCard">
         <h2 id="tutTitle">Добро пожаловать!</h2>
         <div id="tutStep"></div>
-        <p id="tutText"></p>
+        <div id="tutScenes" aria-hidden="true">
+            <div class="tutScene">
+                <span class="tutPlatform tutPlatformStart"></span>
+                <span class="tutPlatform tutPlatformNext"></span>
+                <span class="tutArc"></span>
+                <img class="tutAvatar" src="1.jpg" alt="">
+                <img class="tutClip" data-src="tutorial-move.gif" alt="" hidden>
+            </div>
+            <div class="tutScene tutDiagram" hidden>
+                <span class="tutBadge">↑ Отскок</span><span class="tutConnector">→</span>
+                <span class="tutBadge">↑ В воздухе</span>
+                <img class="tutClip" data-src="tutorial-jump.gif" alt="" hidden>
+            </div>
+            <div class="tutScene tutDiagram" hidden>
+                <span class="tutBadge">❄ Лёд</span><span class="tutBadge">↑↑ Липкая</span>
+            </div>
+            <div class="tutScene tutDiagram" hidden>
+                <span class="tutBadge tutCoin">25</span><span class="tutConnector">→</span>
+                <span class="tutBadge tutHeart">♥ +1</span>
+            </div>
+            <div class="tutScene tutDiagram" hidden>
+                <span class="tutBadge">1</span><span class="tutBadge tutCalendar">2 ✓</span><span class="tutBadge">3</span>
+            </div>
+            <div class="tutScene tutDiagram" hidden>
+                <span class="tutBadge">30 000</span><span class="tutConnector">→</span>
+                <span class="tutBadge tutBoss">Босс</span>
+                <img class="tutClip" data-src="tutorial-boss.gif" alt="" hidden>
+            </div>
+            <div class="tutScene tutDiagram" hidden>
+                <span class="tutBadge tutCalendar">✓</span><span class="tutBadge tutCalendar">✓</span>
+                <span class="tutBadge tutCalendar">3-й день</span>
+            </div>
+        </div>
+        <p id="tutText" aria-live="polite"></p>
+        <div id="tutControls" class="tutControls" hidden>
+            <p class="tutDesktop"><kbd>←</kbd> <kbd>→</kbd>, <kbd>A</kbd> <kbd>D</kbd> или движение мышью. <kbd>Esc</kbd> — пауза.</p>
+            <div class="tutTouch">
+                <div class="tutTouchZones" aria-hidden="true"><span>←</span><span>·</span><span>→</span></div>
+                <p>Удерживай левый или правый край игрового поля. Можно включить наклон в настройках.</p>
+            </div>
+            <p>Геймпад: левый стик или крестовина. <kbd>Start</kbd> — пауза.</p>
+        </div>
+        <div id="tutJumpControls" class="tutControls" hidden>
+            <p class="tutDesktop"><kbd>Пробел</kbd>, <kbd>↑</kbd>, <kbd>W</kbd> или клик левой кнопкой по полю.</p>
+            <p class="tutTouch">Коснись центра игрового поля.</p>
+            <p>Геймпад: <kbd>A</kbd>, <kbd>B</kbd> или правый курок.</p>
+        </div>
         <input id="tutNick" type="text" maxlength="20" autocomplete="off" spellcheck="false" placeholder="Ваш ник" style="width:100%;box-sizing:border-box;padding:10px 12px;border-radius:12px;border:1px solid rgba(15,61,92,.22);background:rgba(255,255,255,.92);color:#0f3d5c;font:bold 14px 'Trebuchet MS',Arial;text-align:center;margin-bottom:4px">
         <div class="sheetActions">
             <button id="tutSkip" type="button">ПРОПУСТИТЬ</button>
@@ -3280,6 +3371,15 @@ var __srcSkins = (() => {
   var PLATFORM_TYPE_SHORT = __srcSkins.PLATFORM_TYPE_SHORT;
   var PLATFORM_SKINS = __srcSkins.PLATFORM_SKINS;
   // <<< src: конец вставки >>>
+
+
+
+
+
+
+
+
+
 
 
 
@@ -15902,9 +16002,19 @@ var __srcSkins = (() => {
   function hudPop(x, y, text, color) {
     hudState.pops.push({ x, y, text, color: color || HUD_COLORS.gold, life: 1 });
   }
+  var nonMouseControl = false;
+  function useNonMouseControl() {
+    nonMouseControl = true;
+    mouseControl.inside = false;
+  }
   function updateHud(dt) {
     // Геймпад опрашиваем каждый кадр: подключён — работает, отключён — молчит.
     pollGamepad();
+    if (currentState === STATE.PLAYING && (padInput.left || padInput.right || padInput.axis ||
+      padPrev.jump || padPrev.start || touchInput.left || touchInput.right || tiltEnabled && tiltDirection)) {
+      useNonMouseControl();
+    }
+    canvas.classList.toggle("noMouseCursor", nonMouseControl && currentState === STATE.PLAYING && !perkState.offering);
     if (player.score < hudState.score) hudState.score = player.score;
     else {
       hudState.score += (player.score - hudState.score) * Math.min(1, 0.22 * dt);
@@ -17113,6 +17223,7 @@ var __srcSkins = (() => {
     };
   }
   window.addEventListener("keydown", (event) => {
+    if (document.getElementById("tutorialOverlay")?.classList.contains("open")) return;
     if (saveOpen) return;
     if (nickOpen) {
       if (event.code === "Escape") {
@@ -17125,6 +17236,9 @@ var __srcSkins = (() => {
       return;
     }
     keys[event.code] = true;
+    if (["ArrowLeft", "ArrowRight", "KeyA", "KeyD", "ArrowUp", "KeyW", "Space", "Enter"].includes(event.code)) {
+      useNonMouseControl();
+    }
     if (resetOpen && event.code === "Escape") {
       event.preventDefault();
       closeResetDialog();
@@ -17280,6 +17394,8 @@ var __srcSkins = (() => {
     clearTouchInput();
   });
   canvas.addEventListener("pointerdown", (event) => {
+    if (event.pointerType === "mouse") nonMouseControl = false;
+    else useNonMouseControl();
     const point = canvasPoint(event);
     if (perkState.offering) {
       const index = perkCardAt(point);
@@ -17514,6 +17630,7 @@ var __srcSkins = (() => {
     event.preventDefault();
   }, { passive: false });
   canvas.addEventListener("pointermove", (event) => {
+    if (event.pointerType === "mouse") nonMouseControl = false;
     const point = canvasPoint(event);
     if (currentState === STATE.MENU && bossTrainOpen) {
       let next = null;
@@ -20095,7 +20212,8 @@ var __srcSkins = (() => {
     provider: "firebase",
     url: "https://moryaka-jump-default-rtdb.asia-southeast1.firebasedatabase.app", // URL базы Realtime Database
     endpoint: "",  // для provider:"worker"
-    game: "moryaka-jump"
+    game: "moryaka-jump",
+    api: "/api/scores.php"
   };
   var LB_MAX = 50;
   // Локальный топ — 5 лучших забегов игрока.
@@ -20140,6 +20258,37 @@ var __srcSkins = (() => {
     list.sort((a, b) => b.s - a.s);
     lbWriteLocal(list);
   }
+  // Рейтинг на VPS (wanterlude.ru) — основная база.
+  function lbApiReady() {
+    return !!LB_CONFIG.api;
+  }
+  async function lbApiFetch() {
+    if (!lbApiReady()) return { scores: [], note: "" };
+    try {
+      const res = await fetch(LB_CONFIG.api + "?game=" + encodeURIComponent(LB_CONFIG.game) + "&limit=" + LB_MAX, { cache: "no-store" });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const data = await res.json();
+      const list = Array.isArray(data && data.scores) ? data.scores : [];
+      return {
+        scores: lbBestPerPlayer(list.map((r) => ({ name: r.name, score: r.score, ts: r.ts }))).slice(0, LB_MAX),
+        note: ""
+      };
+    } catch (e) {
+      return { scores: [], note: "VPS недоступен (" + (e && e.message ? e.message : "сеть") + ")." };
+    }
+  }
+  async function lbApiSubmit(name, score) {
+    if (!lbApiReady()) return;
+    try {
+      await fetch(LB_CONFIG.api, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ game: LB_CONFIG.game, name, score, ts: Date.now() }),
+        keepalive: true
+      });
+    } catch {}
+  }
+
   function lbFirebaseReady() {
     return LB_CONFIG.provider === "firebase" && !!LB_CONFIG.url;
   }
@@ -20180,9 +20329,12 @@ var __srcSkins = (() => {
     // Тестовые забеги (сборки и ники вроде TestAi) в рейтинг не попадают.
     if (window.__TEST_BUILD || lbIsTestName(name)) return;
     lbRecordLocal(score, playerNick);
+    if (lbApiReady()) {
+      const sentApi = lbApiSubmit(name, Math.floor(score));
+      if (sentApi && sentApi.then) sentApi.then(() => lbRefreshGlobal(true)).catch(() => {});
+    }
     if (lbFirebaseReady()) {
-      const sent = lbFirebaseSubmit(name, Math.floor(score));
-      if (sent && sent.then) sent.then(() => lbRefreshGlobal(true)).catch(() => {});
+      lbFirebaseSubmit(name, Math.floor(score));
       return;
     }
     if (LB_CONFIG.provider !== "worker" || !LB_CONFIG.endpoint) return;
@@ -20195,6 +20347,10 @@ var __srcSkins = (() => {
     } catch {}
   }
   async function lbFetchGlobal() {
+    if (lbApiReady()) {
+      const viaApi = await lbApiFetch();
+      if (viaApi.scores && viaApi.scores.length) return viaApi;
+    }
     if (lbFirebaseReady()) return lbFirebaseFetch();
     if (LB_CONFIG.provider === "worker" && LB_CONFIG.endpoint) {
       try {
@@ -20681,39 +20837,97 @@ var __srcSkins = (() => {
     const ov = document.getElementById("leaderboardOverlay"); if (ov) ov.addEventListener("pointerdown", (e) => { if (e.target === ov) lbClose(); });
   }
   var TUTORIAL_STEPS = [
-    "Прыгай с платформы на платформу и забирайся как можно выше. Тап/клик, стрелки или мышь.",
-    "Собирай монеты: каждые N монет — новая жизнь. По пути появляются перки и события.",
-    "На 30 000 счёта приходит босс. Переживи его атаки и получи награду.",
-    "Ежедневное задание и серия дней — вверху экрана. Удачи, Моряка!"
+    ["Как двигаться", "Моряка сама отскакивает от платформ. Направляй её на следующую."],
+    ["Второй прыжок", "После отскока можно ещё раз прыгнуть в воздухе. Заряд возвращается при следующем отскоке. Значок ×2 вверху показывает, когда прыжок готов."],
+    ["Платформы и ловушки", "На льду Моряка скользит, пружина подбрасывает выше. На липкой платформе нажми прыжок дважды, чтобы оторваться. Обходи шипы и птиц."],
+    ["Монеты и жизни", "За каждые 25 монет получаешь жизнь. При падении жизнь тратится, и Моряка возвращается на поле. Некоторые усиления снижают цену жизни."],
+    ["Усиления", "По мере роста счёта игра предлагает три усиления. Нажми на карточку, чтобы выбрать одно. Некоторые усиления дают второй заряд прыжка в воздухе."],
+    ["Дуэль с боссом", "Первый босс появляется на 30 000 очков. На арене Моряка стреляет сама. Двигайся в стороны, уклоняйся от атак и направляй выстрелы в босса."],
+    ["Ежедневное задание", "Задание и серию дней видно вверху экрана. Выполняй задание каждый день, чтобы продлить серию."]
   ];
   var tutIndex = 0;
+  var tutReplayButton = null;
   function renderTutorial() {
     const step = document.getElementById("tutStep");
+    const title = document.getElementById("tutTitle");
     const txt = document.getElementById("tutText");
     const next = document.getElementById("tutNext");
+    const scenes = document.getElementById("tutScenes");
+    const controlHints = document.getElementById("tutControls");
+    const jumpHints = document.getElementById("tutJumpControls");
+    const [heading, description] = TUTORIAL_STEPS[tutIndex];
+    const autoPlay = !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (scenes) Array.from(scenes.children).forEach((scene, i) => {
+      scene.hidden = i !== tutIndex;
+      const clip = scene.querySelector(".tutClip");
+      if (!clip) return;
+      clip.hidden = true;
+      clip.removeAttribute("src");
+      if (!scene.hidden && autoPlay) clip.src = clip.dataset.src;
+    });
+    if (controlHints) controlHints.hidden = tutIndex !== 0;
+    if (jumpHints) jumpHints.hidden = tutIndex !== 1;
+    if (title) title.textContent = heading;
     if (step) { step.innerHTML = ""; TUTORIAL_STEPS.forEach((_, i) => { const d = document.createElement("i"); if (i === tutIndex) d.className = "on"; step.appendChild(d); }); }
-    if (txt) txt.textContent = TUTORIAL_STEPS[tutIndex] || "";
+    if (txt) txt.textContent = description;
     if (next) next.textContent = tutIndex >= TUTORIAL_STEPS.length - 1 ? "ПОНЯТНО" : "ДАЛЕЕ";
   }
   function closeTutorial() {
     const ni = document.getElementById("tutNick");
-    if (ni) saveNick(ni.value || "Моряка");
+    if (ni && !tutReplayButton) saveNick(ni.value || "Моряка");
     const ov = document.getElementById("tutorialOverlay");
-    if (ov) { ov.classList.remove("open"); ov.setAttribute("aria-hidden", "true"); }
-    try { localStorage.setItem("morjakaTutorialDone", "1"); } catch {}
+    if (ov) {
+      ov.classList.remove("open");
+      ov.setAttribute("aria-hidden", "true");
+      const clip = ov.querySelector(".tutClip[src]");
+      if (clip) {
+        clip.hidden = true;
+        clip.removeAttribute("src");
+      }
+    }
+    if (tutReplayButton) {
+      tutReplayButton.focus();
+      tutReplayButton = null;
+    } else {
+      try { localStorage.setItem("morjakaTutorialDone", "1"); } catch {}
+    }
   }
   function maybeShowTutorial() {
     let done = false;
     try { done = localStorage.getItem("morjakaTutorialDone") === "1"; } catch {}
     if (done) return;
-    const ov = document.getElementById("tutorialOverlay"); if (!ov) return;
-    const ni = document.getElementById("tutNick"); if (ni) ni.value = playerNick || "";
+    openTutorial();
+  }
+  function openTutorial(replayButton = null) {
+    const ov = document.getElementById("tutorialOverlay");
+    if (!ov || ov.classList.contains("open")) return;
+    pauseGame();
+    tutReplayButton = replayButton;
+    const ni = document.getElementById("tutNick");
+    if (ni) {
+      ni.hidden = !!replayButton;
+      ni.value = playerNick || "";
+    }
     tutIndex = 0; renderTutorial();
     ov.classList.add("open"); ov.setAttribute("aria-hidden", "false");
+    if (replayButton) document.getElementById("tutNext")?.focus();
   }
   function setupTutorial() {
     const next = document.getElementById("tutNext");
     const skip = document.getElementById("tutSkip");
+    const replayButton = document.getElementById("tutorialButton");
+    const overlay = document.getElementById("tutorialOverlay");
+    if (overlay) overlay.querySelectorAll(".tutClip").forEach((clip) => {
+      clip.addEventListener("load", () => { clip.hidden = !clip.hasAttribute("src"); });
+    });
+    if (replayButton) replayButton.addEventListener("click", () => openTutorial(replayButton));
+    if (overlay) overlay.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        closeTutorial();
+      }
+    });
     if (next) next.addEventListener("click", () => { if (tutIndex >= TUTORIAL_STEPS.length - 1) closeTutorial(); else { tutIndex++; renderTutorial(); sfx.click(); } });
     if (skip) skip.addEventListener("click", closeTutorial);
   }
@@ -20726,7 +20940,8 @@ var __srcSkins = (() => {
   setupTutorial();
   checkAchievements(false);
   loadVibration();
-  loadVolume();  // <<< chunk core: конец >>>
+  loadVolume();
+  // <<< chunk core: конец >>>
   setTimeout(maybeShowTutorial, 500);
 // Тестовая галерея всех рамок. Вставляется в копию index.html.
 window.__TEST_BUILD = true;
@@ -20871,7 +21086,19 @@ window.__TEST_BUILD = true;
     gameOverCache.scrim = null;
     gradientCache.clear();
   }
-  // Переключатель размера: полный экран по высоте или прежние 600 px.
+  const toolbar = document.getElementById("toolbar");
+  if (toolbar && typeof ResizeObserver === "function") {
+    const syncGameLayout = () => {
+      gameStage.style.setProperty("--hint-width", canvas.getBoundingClientRect().width + "px");
+      gameStage.style.setProperty("--toolbar-height", toolbar.getBoundingClientRect().height + "px");
+      applyRenderScale();
+    };
+    syncGameLayout();
+    const gameLayoutObserver = new ResizeObserver(syncGameLayout);
+    gameLayoutObserver.observe(toolbar);
+    gameLayoutObserver.observe(canvas);
+  }
+  // Переключатель размера поля в обычном окне.
   const sizeButton = document.getElementById("sizeButton");
   if (sizeButton) {
     const stageWrapEl = document.getElementById("stageWrap");
@@ -20881,10 +21108,11 @@ window.__TEST_BUILD = true;
     };
     const applyCompact = (on) => {
       if (stageWrapEl) stageWrapEl.classList.toggle("compact", on);
-      sizeButton.setAttribute("aria-label", on ? "\u0420\u0430\u0437\u0432\u0435\u0440\u043D\u0443\u0442\u044C \u0438\u0433\u0440\u0443" : "\u0423\u043C\u0435\u043D\u044C\u0448\u0438\u0442\u044C \u0438\u0433\u0440\u0443");
-      sizeButton.title = on ? "\u0412\u043E \u0432\u0435\u0441\u044C \u044D\u043A\u0440\u0430\u043D" : "\u041F\u0440\u0435\u0436\u043D\u0438\u0439 \u0440\u0430\u0437\u043C\u0435\u0440";
+      const label = on ? "Увеличить" : "Уменьшить";
+      sizeButton.setAttribute("aria-label", label + " размер игры");
+      sizeButton.title = label + " размер игры";
       // Подпись повторяет действие кнопки: уменьшили — предлагаем увеличить и наоборот.
-      if (sizeCapEl) sizeCapEl.textContent = on ? "Увеличить" : "Уменьшить";
+      if (sizeCapEl) sizeCapEl.textContent = label;
       setTimeout(applyRenderScale, 60);
     };
     applyCompact(readCompact());

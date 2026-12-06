@@ -46,9 +46,19 @@
   function hudPop(x, y, text, color) {
     hudState.pops.push({ x, y, text, color: color || HUD_COLORS.gold, life: 1 });
   }
+  var nonMouseControl = false;
+  function useNonMouseControl() {
+    nonMouseControl = true;
+    mouseControl.inside = false;
+  }
   function updateHud(dt) {
     // Геймпад опрашиваем каждый кадр: подключён — работает, отключён — молчит.
     pollGamepad();
+    if (currentState === STATE.PLAYING && (padInput.left || padInput.right || padInput.axis ||
+      padPrev.jump || padPrev.start || touchInput.left || touchInput.right || tiltEnabled && tiltDirection)) {
+      useNonMouseControl();
+    }
+    canvas.classList.toggle("noMouseCursor", nonMouseControl && currentState === STATE.PLAYING && !perkState.offering);
     if (player.score < hudState.score) hudState.score = player.score;
     else {
       hudState.score += (player.score - hudState.score) * Math.min(1, 0.22 * dt);
@@ -1257,6 +1267,7 @@
     };
   }
   window.addEventListener("keydown", (event) => {
+    if (document.getElementById("tutorialOverlay")?.classList.contains("open")) return;
     if (saveOpen) return;
     if (nickOpen) {
       if (event.code === "Escape") {
@@ -1269,6 +1280,9 @@
       return;
     }
     keys[event.code] = true;
+    if (["ArrowLeft", "ArrowRight", "KeyA", "KeyD", "ArrowUp", "KeyW", "Space", "Enter"].includes(event.code)) {
+      useNonMouseControl();
+    }
     if (resetOpen && event.code === "Escape") {
       event.preventDefault();
       closeResetDialog();
@@ -1424,6 +1438,8 @@
     clearTouchInput();
   });
   canvas.addEventListener("pointerdown", (event) => {
+    if (event.pointerType === "mouse") nonMouseControl = false;
+    else useNonMouseControl();
     const point = canvasPoint(event);
     if (perkState.offering) {
       const index = perkCardAt(point);
@@ -1658,6 +1674,7 @@
     event.preventDefault();
   }, { passive: false });
   canvas.addEventListener("pointermove", (event) => {
+    if (event.pointerType === "mouse") nonMouseControl = false;
     const point = canvasPoint(event);
     if (currentState === STATE.MENU && bossTrainOpen) {
       let next = null;
@@ -4864,39 +4881,97 @@
     const ov = document.getElementById("leaderboardOverlay"); if (ov) ov.addEventListener("pointerdown", (e) => { if (e.target === ov) lbClose(); });
   }
   var TUTORIAL_STEPS = [
-    "Прыгай с платформы на платформу и забирайся как можно выше. Тап/клик, стрелки или мышь.",
-    "Собирай монеты: каждые N монет — новая жизнь. По пути появляются перки и события.",
-    "На 30 000 счёта приходит босс. Переживи его атаки и получи награду.",
-    "Ежедневное задание и серия дней — вверху экрана. Удачи, Моряка!"
+    ["Как двигаться", "Моряка сама отскакивает от платформ. Направляй её на следующую."],
+    ["Второй прыжок", "После отскока можно ещё раз прыгнуть в воздухе. Заряд возвращается при следующем отскоке. Значок ×2 вверху показывает, когда прыжок готов."],
+    ["Платформы и ловушки", "На льду Моряка скользит, пружина подбрасывает выше. На липкой платформе нажми прыжок дважды, чтобы оторваться. Обходи шипы и птиц."],
+    ["Монеты и жизни", "За каждые 25 монет получаешь жизнь. При падении жизнь тратится, и Моряка возвращается на поле. Некоторые усиления снижают цену жизни."],
+    ["Усиления", "По мере роста счёта игра предлагает три усиления. Нажми на карточку, чтобы выбрать одно. Некоторые усиления дают второй заряд прыжка в воздухе."],
+    ["Дуэль с боссом", "Первый босс появляется на 30 000 очков. На арене Моряка стреляет сама. Двигайся в стороны, уклоняйся от атак и направляй выстрелы в босса."],
+    ["Ежедневное задание", "Задание и серию дней видно вверху экрана. Выполняй задание каждый день, чтобы продлить серию."]
   ];
   var tutIndex = 0;
+  var tutReplayButton = null;
   function renderTutorial() {
     const step = document.getElementById("tutStep");
+    const title = document.getElementById("tutTitle");
     const txt = document.getElementById("tutText");
     const next = document.getElementById("tutNext");
+    const scenes = document.getElementById("tutScenes");
+    const controlHints = document.getElementById("tutControls");
+    const jumpHints = document.getElementById("tutJumpControls");
+    const [heading, description] = TUTORIAL_STEPS[tutIndex];
+    const autoPlay = !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (scenes) Array.from(scenes.children).forEach((scene, i) => {
+      scene.hidden = i !== tutIndex;
+      const clip = scene.querySelector(".tutClip");
+      if (!clip) return;
+      clip.hidden = true;
+      clip.removeAttribute("src");
+      if (!scene.hidden && autoPlay) clip.src = clip.dataset.src;
+    });
+    if (controlHints) controlHints.hidden = tutIndex !== 0;
+    if (jumpHints) jumpHints.hidden = tutIndex !== 1;
+    if (title) title.textContent = heading;
     if (step) { step.innerHTML = ""; TUTORIAL_STEPS.forEach((_, i) => { const d = document.createElement("i"); if (i === tutIndex) d.className = "on"; step.appendChild(d); }); }
-    if (txt) txt.textContent = TUTORIAL_STEPS[tutIndex] || "";
+    if (txt) txt.textContent = description;
     if (next) next.textContent = tutIndex >= TUTORIAL_STEPS.length - 1 ? "ПОНЯТНО" : "ДАЛЕЕ";
   }
   function closeTutorial() {
     const ni = document.getElementById("tutNick");
-    if (ni) saveNick(ni.value || "Моряка");
+    if (ni && !tutReplayButton) saveNick(ni.value || "Моряка");
     const ov = document.getElementById("tutorialOverlay");
-    if (ov) { ov.classList.remove("open"); ov.setAttribute("aria-hidden", "true"); }
-    try { localStorage.setItem("morjakaTutorialDone", "1"); } catch {}
+    if (ov) {
+      ov.classList.remove("open");
+      ov.setAttribute("aria-hidden", "true");
+      const clip = ov.querySelector(".tutClip[src]");
+      if (clip) {
+        clip.hidden = true;
+        clip.removeAttribute("src");
+      }
+    }
+    if (tutReplayButton) {
+      tutReplayButton.focus();
+      tutReplayButton = null;
+    } else {
+      try { localStorage.setItem("morjakaTutorialDone", "1"); } catch {}
+    }
   }
   function maybeShowTutorial() {
     let done = false;
     try { done = localStorage.getItem("morjakaTutorialDone") === "1"; } catch {}
     if (done) return;
-    const ov = document.getElementById("tutorialOverlay"); if (!ov) return;
-    const ni = document.getElementById("tutNick"); if (ni) ni.value = playerNick || "";
+    openTutorial();
+  }
+  function openTutorial(replayButton = null) {
+    const ov = document.getElementById("tutorialOverlay");
+    if (!ov || ov.classList.contains("open")) return;
+    pauseGame();
+    tutReplayButton = replayButton;
+    const ni = document.getElementById("tutNick");
+    if (ni) {
+      ni.hidden = !!replayButton;
+      ni.value = playerNick || "";
+    }
     tutIndex = 0; renderTutorial();
     ov.classList.add("open"); ov.setAttribute("aria-hidden", "false");
+    if (replayButton) document.getElementById("tutNext")?.focus();
   }
   function setupTutorial() {
     const next = document.getElementById("tutNext");
     const skip = document.getElementById("tutSkip");
+    const replayButton = document.getElementById("tutorialButton");
+    const overlay = document.getElementById("tutorialOverlay");
+    if (overlay) overlay.querySelectorAll(".tutClip").forEach((clip) => {
+      clip.addEventListener("load", () => { clip.hidden = !clip.hasAttribute("src"); });
+    });
+    if (replayButton) replayButton.addEventListener("click", () => openTutorial(replayButton));
+    if (overlay) overlay.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        closeTutorial();
+      }
+    });
     if (next) next.addEventListener("click", () => { if (tutIndex >= TUTORIAL_STEPS.length - 1) closeTutorial(); else { tutIndex++; renderTutorial(); sfx.click(); } });
     if (skip) skip.addEventListener("click", closeTutorial);
   }

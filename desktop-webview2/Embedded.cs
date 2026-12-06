@@ -136,6 +136,7 @@ namespace MoryakaJump
             if (lower.EndsWith(".html") || lower.EndsWith(".htm")) return "text/html; charset=utf-8";
             if (lower.EndsWith(".jpg") || lower.EndsWith(".jpeg")) return "image/jpeg";
             if (lower.EndsWith(".png")) return "image/png";
+            if (lower.EndsWith(".gif")) return "image/gif";
             if (lower.EndsWith(".ico")) return "image/x-icon";
             if (lower.EndsWith(".css")) return "text/css; charset=utf-8";
             if (lower.EndsWith(".js")) return "application/javascript; charset=utf-8";

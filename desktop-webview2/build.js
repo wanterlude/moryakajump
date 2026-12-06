@@ -46,7 +46,7 @@ fs.copyFileSync(
 
 // 3. Контент игры. HTML жмём gzip (экономит ~0,6 МБ), картинки уже сжаты.
 const manifest = [];
-const assets = ["index.html", ...fs.readdirSync(root).filter((f) => /\.(jpg|jpeg|png)$/i.test(f))];
+const assets = ["index.html", ...fs.readdirSync(root).filter((f) => /\.(jpg|jpeg|png|gif)$/i.test(f))];
 for (const name of assets) {
   const raw = fs.readFileSync(path.join(root, name));
   if (/\.(html?|css|js)$/i.test(name)) {

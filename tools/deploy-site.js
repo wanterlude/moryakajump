@@ -47,10 +47,10 @@ const only = arg("only")
   .filter(Boolean);
 
 // index.html — единственная сборка игры; картинки лежат рядом с ним и грузятся
-// по относительным путям (1.jpg…27.jpg — аватары, fon.jpg — фон).
+// по относительным путям (аватары, фон и анимации обучения).
 const media = fs
   .readdirSync(root)
-  .filter((f) => f.toLowerCase().endsWith(".jpg") && fs.statSync(path.join(root, f)).isFile())
+  .filter((f) => /(?:\.jpg$|^tutorial-[\w-]+\.gif$)/i.test(f) && fs.statSync(path.join(root, f)).isFile())
   .sort();
 const files = only.length ? only : ["index.html", ...media];
 
