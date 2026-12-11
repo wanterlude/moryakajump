@@ -252,6 +252,8 @@
     return platformSelected[type] || baseSkinId(type);
   }
   function drawPlatform(p) {
+    const margin = p.spring ? Math.max(14, p.h * 3.1 + 12) : 14;
+    if (p.y > WORLD_H + margin || p.y + p.h < -margin) return;
     const skin = PLATFORM_SKIN_BY_ID[equippedPlatformSkinId(p.type)];
     if (!skin || skin.tier === "base") drawPlatformBase(p);
     else drawThemedPlatform(p, skin);
@@ -848,8 +850,9 @@
     saveControls();
     sfx.click();
   }
+  var coarsePointerQuery = typeof window.matchMedia === "function" ? window.matchMedia("(pointer: coarse)") : null;
   function isCoarsePointer() {
-    return typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
+    return !!(coarsePointerQuery && coarsePointerQuery.matches);
   }
   function inZone(point, zone) {
     return point.x >= zone.x && point.x <= zone.x + zone.w && point.y >= zone.y && point.y <= zone.y + zone.h;

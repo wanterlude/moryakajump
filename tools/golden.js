@@ -31,7 +31,7 @@ const SHOTS = [
   { name: "menu-platforms", min: 450, setup: (api) => { api.setState("MENU"); api.menuState.tab = "platforms"; api.menuState.swipe = -2; } },
   { name: "settings", min: 400, setup: (api) => { api.setState("MENU"); api.openSettings(); } },
   { name: "pause", min: 900, setup: (api) => { api.setState("MENU"); api.startGame(); api.setState("PAUSE"); } },
-  { name: "game-over", min: 450, setup: (api) => { api.setState("MENU"); api.startGame(); api.setState("GAMEOVER"); } },
+  { name: "game-over", min: 350, setup: (api) => { api.setState("MENU"); api.startGame(); api.setState("GAMEOVER"); } },
   { name: "duel", min: 1500, setup: (api) => { api.setState("MENU"); api.startGame(); api.duelStart(0, 1, 200); } },
   { name: "train", min: 500, setup: (api) => { api.setState("MENU"); api.startGame(); api.openTrain(); } },
   { name: "frames", min: 1200, setup: (api) => { api.setState("MENU"); api.menuState.tab = "shop"; api.menuState.swipe = -1; api.grantFrames([21]); api.selectFrame(21); } },

@@ -440,24 +440,29 @@
       }))
     }
   ];
-  function drawSnow(dt = 1) {
-    const t = frameNow();
-    ctx.save();
+  function drawSnow(dt = 1, visible = true) {
+    const t = visible ? frameNow() : 0;
+    if (visible) ctx.save();
     for (const layer of snowLayers) {
-      ctx.fillStyle = `rgba(255,255,255,${layer.alpha})`;
+      if (visible) {
+        ctx.fillStyle = `rgba(255,255,255,${layer.alpha})`;
+        ctx.beginPath();
+      }
       for (const flake of layer.flakes) {
         flake.y += flake.speed * dt;
         if (flake.y > 610) {
           flake.y = -10;
           flake.x = Math.random() * WORLD_W;
         }
+        if (!visible) continue;
         const sway = Math.sin(t * flake.swaySpeed + flake.phase) * flake.sway;
-        ctx.beginPath();
-        ctx.arc(flake.x + sway, flake.y, flake.r, 0, Math.PI * 2);
-        ctx.fill();
+        const x = flake.x + sway;
+        ctx.moveTo(x + flake.r, flake.y);
+        ctx.arc(x, flake.y, flake.r, 0, Math.PI * 2);
       }
+      if (visible) ctx.fill();
     }
-    ctx.restore();
+    if (visible) ctx.restore();
   }
   function drawBlizzard() {
     const t = frameNow();

@@ -3412,6 +3412,53 @@ var __srcSkins = (() => {
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
   // src/fx.ts
   // <<< chunk fx: начало — генерируется из src/chunks/ >>>
   var FX_SPECS = {
@@ -3867,6 +3914,7 @@ var __srcSkins = (() => {
     return out;
   }
   function duelStart(index, lives2, px) {
+    duelBulletShadowSprite();
     duelState.active = true;
     duelState.frame = 0;
     duelState.px = duelClamp(px - DUEL_PLAYER_HALF, 0, DUEL_W - DUEL_PLAYER_HALF * 2);
@@ -4295,7 +4343,8 @@ var __srcSkins = (() => {
   var DUEL_BOSS_NAMES = DUEL_BOSS_DEFS.map((d) => d.name);
   // Здоровье по номеру босса. Первый специально мягкий: раньше он брал 40 и
   // становился стеной на 30 000 — игрок видел его первым и упирался.
-  var DUEL_BOSS_HP = [26, 42, 58, 74, 90];  function duelBossDef(index) {
+  var DUEL_BOSS_HP = [26, 42, 58, 74, 90];
+  function duelBossDef(index) {
     return DUEL_BOSS_DEFS[Math.min(Math.max(index | 0, 0), DUEL_BOSS_DEFS.length - 1)];
   }
   function duelBossKind() {
@@ -6095,14 +6144,36 @@ var __srcSkins = (() => {
     duelBackdropCache[key] = cv;
     return cv;
   }
+  var duelAuroraLayer = null;
+  var duelAuroraTick = -1;
+  function duelDrawAurora(c, frame) {
+    // Мягкое свечение можно рисовать в половинном разрешении и обновлять через кадр.
+    const tick = Math.floor(frame / 2);
+    if (!duelAuroraLayer) {
+      duelAuroraLayer = document.createElement("canvas");
+      duelAuroraLayer.width = DUEL_W / 2;
+      duelAuroraLayer.height = 160;
+    }
+    if (tick !== duelAuroraTick) {
+      const layer = duelAuroraLayer.getContext("2d");
+      layer.setTransform(0.5, 0, 0, 0.5, 0, 0);
+      layer.clearRect(0, 0, DUEL_W, 320);
+      duelAuroraCloud(layer, tick * 2, 0, "#6ff0c4", "#9de8ff", 1.25);
+      duelAuroraCloud(layer, tick * 2, 42, "#9d9bff", "#b6eaff", 0.85);
+      duelAuroraTick = tick;
+    }
+    c.save();
+    c.globalCompositeOperation = "lighter";
+    c.drawImage(duelAuroraLayer, 0, 0, DUEL_W, 320);
+    c.restore();
+  }
   function duelDrawBackdrop(c) {
     c.drawImage(duelBackdropFor(duelState.arena), 0, 0);
     const t = duelState.frame;
 
     // Каньон и лавина — дневные арены: аврора им не идёт.
     if (duelState.arena !== "canyon" && duelState.arena !== "avalanche") {
-      duelAuroraCloud(c, t, 0, "#6ff0c4", "#9de8ff", 1.25);
-      duelAuroraCloud(c, t, 42, "#9d9bff", "#b6eaff", 0.85);
+      duelDrawAurora(c, t);
     }
 
     const tint = DUEL_PHASE_TINTS[duelState.level] || DUEL_PHASE_TINTS[0];
@@ -6273,7 +6344,8 @@ var __srcSkins = (() => {
     c.fillStyle = duelHexToRgba(color, 0.12);
     c.fill();
     c.restore();
-  }  function duelDrawTelegraph(c) {
+  }
+  function duelDrawTelegraph(c) {
     const t = duelState.telegraph;
     if (!t) return;
     const frame = duelState.frame;
@@ -8574,6 +8646,34 @@ var __srcSkins = (() => {
     }
     c.restore();
   }
+  var duelLeviathanSegment = null;
+  function duelLeviathanSegmentSprite() {
+    if (duelLeviathanSegment) return duelLeviathanSegment;
+    const sprite = document.createElement("canvas");
+    sprite.width = 68;
+    sprite.height = 100;
+    const c = sprite.getContext("2d");
+    c.scale(2, 2);
+    c.translate(17, 25);
+    const grad = c.createLinearGradient(-16, 0, 16, 0);
+    grad.addColorStop(0, "#e6fbff");
+    grad.addColorStop(0.26, "#a5daec");
+    grad.addColorStop(0.62, "#66b1cf");
+    grad.addColorStop(1, "#2e789e");
+    c.fillStyle = grad;
+    c.strokeStyle = "rgba(10,44,68,0.5)";
+    c.lineWidth = 1.2;
+    c.beginPath();
+    c.ellipse(0, 0, 16, 24, 0, 0, Math.PI * 2);
+    c.fill();
+    c.stroke();
+    c.strokeStyle = "rgba(255,255,255,0.72)";
+    c.beginPath();
+    c.ellipse(0, -4.8, 8.32, 17.28, 0, Math.PI * 0.1, Math.PI * 0.9);
+    c.stroke();
+    duelLeviathanSegment = sprite;
+    return sprite;
+  }
   function duelLeviathanBody(c) {
     const t = duelState.frame;
     const tension = duelTelegraphTension();
@@ -8618,6 +8718,7 @@ var __srcSkins = (() => {
       ptsC[i][1] += Math.cos(ph) * (1.2 + k * 2.6) + sway * k;
     }
     const path = duelSmoothPath(ptsC, 4);
+    const segment = duelLeviathanSegmentSprite();
     const segs = [];
     for (let i = 0; i < path.length - 1; i++) {
       const a = path[i];
@@ -8635,25 +8736,8 @@ var __srcSkins = (() => {
       c.translate(q.x, q.y);
       c.rotate(q.ang + Math.PI / 2);
       c.globalAlpha = fade;
-      const len = q.w * 1.5;
-      const bgrad = c.createLinearGradient(-q.w / 2, 0, q.w / 2, 0);
-      bgrad.addColorStop(0, "#e6fbff");
-      bgrad.addColorStop(0.26, "#a5daec");
-      bgrad.addColorStop(0.62, "#66b1cf");
-      bgrad.addColorStop(1, "#2e789e");
-      c.fillStyle = bgrad;
-      c.beginPath();
-      c.ellipse(0, 0, q.w / 2, len / 2, 0, 0, Math.PI * 2);
-      c.fill();
-      c.strokeStyle = "rgba(10,44,68,0.5)";
-      c.lineWidth = 1.2;
-      c.stroke();
-      // Верхняя световая кромка сегмента.
-      c.strokeStyle = "rgba(255,255,255,0.72)";
-      c.lineWidth = 1.2;
-      c.beginPath();
-      c.ellipse(0, -len * 0.1, q.w * 0.26, len * 0.36, 0, Math.PI * 0.1, Math.PI * 0.9);
-      c.stroke();
+      const scale = q.w / 32;
+      c.drawImage(segment, -17 * scale, -25 * scale, 34 * scale, 50 * scale);
       // Шипы-пластины по спине.
       if (s % 3 === 1 && q.y < wl) {
         const sp = q.w * 0.52;
@@ -8780,7 +8864,8 @@ var __srcSkins = (() => {
       }
     }
     c.restore();
-  }  function duelDrawBossBody(c) {
+  }
+  function duelDrawBossBody(c) {
     const kind = duelBossKind();
     if (kind === "yeti" || kind === "avalanche") duelYetiBody(c);
     else if (kind === "storm") duelStormBody(c);
@@ -8804,17 +8889,33 @@ var __srcSkins = (() => {
       c.stroke();
     }
   }
+  var duelBulletShadow = null;
+  function duelBulletShadowSprite() {
+    if (duelBulletShadow) return duelBulletShadow;
+    const sprite = document.createElement("canvas");
+    sprite.width = sprite.height = 32;
+    const c = sprite.getContext("2d");
+    const shade = c.createRadialGradient(16, 16, 0, 16, 16, 16);
+    shade.addColorStop(0, "rgba(6,30,48,.45)");
+    shade.addColorStop(0.55, "rgba(6,30,48,.30)");
+    shade.addColorStop(1, "rgba(6,30,48,0)");
+    c.fillStyle = shade;
+    c.fillRect(0, 0, 32, 32);
+    duelBulletShadow = sprite;
+    return sprite;
+  }
   function duelDrawBullets(c) {
+    const shadow = duelBulletShadowSprite();
     c.save();
-    c.shadowColor = "rgba(6,30,48,.45)";
-    c.shadowBlur = 3;
-    c.shadowOffsetY = 1;
     for (const b of duelState.bullets) {
       if (b.delay > 0) continue;
       const kind = b.kind || "shard";
       const ang = Math.atan2(b.vy, b.vx);
       c.save();
       c.translate(b.x, b.y);
+      // Одна готовая тень под снарядом вместо размытия каждого слоя.
+      const shadowRadius = b.own ? 9 : b.r + 4;
+      c.drawImage(shadow, -shadowRadius, 1 - shadowRadius, shadowRadius * 2, shadowRadius * 2);
       if (b.own) {
         c.rotate(ang + Math.PI / 2);
         c.globalCompositeOperation = "lighter";
@@ -9173,7 +9274,7 @@ var __srcSkins = (() => {
     }
     c.globalAlpha = 1;
   }
-  function duelDrawHud(c) {
+  function duelPaintHudPanel(c) {
     const x = 14;
     const y = 12;
     const w = DUEL_W - 28;
@@ -9248,18 +9349,49 @@ var __srcSkins = (() => {
     const segments = 20;
     c.strokeStyle = "rgba(18,58,92,.18)";
     c.lineWidth = 1;
+    c.beginPath();
     for (let i = 1; i < segments; i++) {
       const sx = barX + barW * (i / segments);
-      c.beginPath();
       c.moveTo(sx, barY + 1);
       c.lineTo(sx, barY + barH - 1);
-      c.stroke();
     }
+    c.stroke();
     c.restore();
     duelRoundRect(c, barX, barY, barW, barH, 4.5);
     c.strokeStyle = "rgba(18,58,92,.18)";
     c.lineWidth = 1;
     c.stroke();
+    const pz = DUEL_PAUSE_ZONE;
+    duelRoundRect(c, pz.x, pz.y, pz.w, pz.h, 7);
+    c.fillStyle = "rgba(21,85,118,.08)";
+    c.fill();
+    c.strokeStyle = "rgba(18,58,92,.18)";
+    c.lineWidth = 1;
+    c.stroke();
+    c.fillStyle = "rgba(18,58,92,.78)";
+    c.fillRect(pz.x + pz.w / 2 - 3.2, pz.y + 8, 2.2, 8);
+    c.fillRect(pz.x + pz.w / 2 + 1, pz.y + 8, 2.2, 8);
+    c.restore();
+  }
+  var duelHudPanel = null;
+  var duelHudPanelKey = "";
+  function duelDrawHud(c) {
+    const panelHeight = 88;
+    const key = `${RENDER_SCALE}/${duelState.index}/${duelState.level}/${duelState.bhp}/${duelState.bmax}`;
+    if (!duelHudPanel) duelHudPanel = document.createElement("canvas");
+    if (key !== duelHudPanelKey) {
+      const width = DUEL_W * RENDER_SCALE;
+      const height = panelHeight * RENDER_SCALE;
+      if (duelHudPanel.width !== width) duelHudPanel.width = width;
+      if (duelHudPanel.height !== height) duelHudPanel.height = height;
+      const panelContext = duelHudPanel.getContext("2d");
+      panelContext.setTransform(RENDER_SCALE, 0, 0, RENDER_SCALE, 0, 0);
+      panelContext.clearRect(0, 0, DUEL_W, panelHeight);
+      duelPaintHudPanel(panelContext);
+      duelHudPanelKey = key;
+    }
+    c.drawImage(duelHudPanel, 0, 0, DUEL_W, panelHeight);
+    c.save();
     const bottom = DUEL_H - 26;
     const shownHearts = Math.min(duelState.lives, 5);
     for (let i = 0; i < shownHearts; i++) {
@@ -9313,17 +9445,6 @@ var __srcSkins = (() => {
       duelText(c, hint, DUEL_W / 2, DUEL_H - 46, 7.4, "rgba(18,58,92,.68)", "center", 0.9, "normal");
       c.globalAlpha = 1;
     }
-    // Пауза доступна и в дуэли: HUD забега здесь скрыт, поэтому кнопка своя.
-    const pz = DUEL_PAUSE_ZONE;
-    duelRoundRect(c, pz.x, pz.y, pz.w, pz.h, 7);
-    c.fillStyle = "rgba(21,85,118,.08)";
-    c.fill();
-    c.strokeStyle = "rgba(18,58,92,.18)";
-    c.lineWidth = 1;
-    c.stroke();
-    c.fillStyle = "rgba(18,58,92,.78)";
-    c.fillRect(pz.x + pz.w / 2 - 3.2, pz.y + 8, 2.2, 8);
-    c.fillRect(pz.x + pz.w / 2 + 1, pz.y + 8, 2.2, 8);
     c.restore();
   }
   function duelDrawBanner(c) {
@@ -9834,24 +9955,29 @@ var __srcSkins = (() => {
       }))
     }
   ];
-  function drawSnow(dt = 1) {
-    const t = frameNow();
-    ctx.save();
+  function drawSnow(dt = 1, visible = true) {
+    const t = visible ? frameNow() : 0;
+    if (visible) ctx.save();
     for (const layer of snowLayers) {
-      ctx.fillStyle = `rgba(255,255,255,${layer.alpha})`;
+      if (visible) {
+        ctx.fillStyle = `rgba(255,255,255,${layer.alpha})`;
+        ctx.beginPath();
+      }
       for (const flake of layer.flakes) {
         flake.y += flake.speed * dt;
         if (flake.y > 610) {
           flake.y = -10;
           flake.x = Math.random() * WORLD_W;
         }
+        if (!visible) continue;
         const sway = Math.sin(t * flake.swaySpeed + flake.phase) * flake.sway;
-        ctx.beginPath();
-        ctx.arc(flake.x + sway, flake.y, flake.r, 0, Math.PI * 2);
-        ctx.fill();
+        const x = flake.x + sway;
+        ctx.moveTo(x + flake.r, flake.y);
+        ctx.arc(x, flake.y, flake.r, 0, Math.PI * 2);
       }
+      if (visible) ctx.fill();
     }
-    ctx.restore();
+    if (visible) ctx.restore();
   }
   function drawBlizzard() {
     const t = frameNow();
@@ -9950,7 +10076,8 @@ var __srcSkins = (() => {
   var bankCoins = readStoredNumber("morjakaBankCoins");
   var highScore = readStoredNumber("doodleHighScore");
   var playerNick = readStoredText("morjakaNick", "");
-  var NICK_MAX_LENGTH = 20;  function normalizeNick(raw) {
+  var NICK_MAX_LENGTH = 20;
+  function normalizeNick(raw) {
     return String(raw ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, NICK_MAX_LENGTH);
   }
   function saveNick(value) {
@@ -10943,10 +11070,13 @@ var __srcSkins = (() => {
     dailyAdd("platforms", 1);
   }
   var keys = {};
-  // Геймпад: опрос идёт каждый кадр, но флаги поднимаются только если он реально
-  // подключён — без пада управление ведёт себя ровно как раньше.
+  // Подключённый геймпад опрашиваем каждый кадр; без него периодически проверяем
+  // подключение, а событие браузера включает опрос сразу.
   var padInput = { left: false, right: false, axis: 0, connected: false };
   var padPrev = { jump: false, start: false };
+  var padPresent = false;
+  var padNextProbeAt = 0;
+  var PAD_REPROBE_MS = 120;
   var PAD_DEADZONE = 0.35;
   function padJumpPressed() {
     if (currentState === STATE.PLAYING) {
@@ -10969,16 +11099,22 @@ var __srcSkins = (() => {
     padInput.axis = 0;
     padInput.connected = false;
     if (!navigator.getGamepads) return;
+    const now = performance.now();
+    if (!padPresent && now < padNextProbeAt) return;
+    if (!padPresent) padNextProbeAt = now + PAD_REPROBE_MS;
     var pads = navigator.getGamepads();
     var pad = null;
     for (var i = 0; i < pads.length; i++) {
       if (pads[i] && pads[i].connected) { pad = pads[i]; break; }
     }
     if (!pad) {
+      padPresent = false;
       padPrev.jump = false;
       padPrev.start = false;
       return;
     }
+    padPresent = true;
+    padNextProbeAt = 0;
     padInput.connected = true;
     var axis = pad.axes && pad.axes.length ? pad.axes[0] : 0;
     var magnitude = Math.abs(axis);
@@ -11002,7 +11138,13 @@ var __srcSkins = (() => {
     padPrev.start = start;
   }
   window.addEventListener("gamepadconnected", () => {
+    padPresent = true;
+    padNextProbeAt = 0;
     setMenuMessage("Геймпад подключён", "A — прыжок, START — пауза");
+  });
+  window.addEventListener("gamepaddisconnected", () => {
+    padPresent = true;
+    padNextProbeAt = 0;
   });
   function resetGame() {
     player = { x: 185, y: 500, vx: 0, dy: 0, score: 0 };
@@ -11389,6 +11531,10 @@ var __srcSkins = (() => {
     ctx.font = `${weight} ${size}px ${FONT_STACK}`;
   }
   var charWidthCache = /* @__PURE__ */ new Map();
+  var trackedWidthCache = /* @__PURE__ */ new Map();
+  var trackedWidthKeyFont = "";
+  var trackedWidthKeyTracking = NaN;
+  var trackedWidthKeyPrefix = "";
   function fitTextSize(text, maxWidth, tracking = 0, maxSize = 6.5, minSize = 4.4) {
     for (let size = maxSize; size > minSize; size -= 0.3) {
       setFont(size, "bold");
@@ -11408,20 +11554,45 @@ var __srcSkins = (() => {
     return w;
   }
   function trackedWidth(text, tracking = 0) {
-    const chars = [...text];
+    const font = ctx.font;
+    if (font !== trackedWidthKeyFont || tracking !== trackedWidthKeyTracking) {
+      trackedWidthKeyFont = font;
+      trackedWidthKeyTracking = tracking;
+      trackedWidthKeyPrefix = font + "\0" + tracking + "\0";
+    }
+    const key = trackedWidthKeyPrefix + text;
+    const cached = trackedWidthCache.get(key);
+    if (cached !== void 0) return cached;
     let sum = 0;
-    for (const ch of chars) sum += charWidth(ch);
-    return sum + tracking * Math.max(0, chars.length - 1);
+    let count = 0;
+    for (const ch of text) {
+      sum += charWidth(ch);
+      count++;
+    }
+    const width = sum + tracking * Math.max(0, count - 1);
+    if (trackedWidthCache.size >= 512) trackedWidthCache.delete(trackedWidthCache.keys().next().value);
+    trackedWidthCache.set(key, width);
+    return width;
   }
+  var TRACKED_TEXT_NATIVE_SPACING = typeof ctx.letterSpacing === "string" && typeof ctx.fontKerning === "string";
   function trackedText(text, x, y, tracking = 0, align = "center") {
-    const chars = [...text];
     const total = trackedWidth(text, tracking);
     let cursor = align === "center" ? x - total / 2 : align === "right" ? x - total : x;
     const prevAlign = ctx.textAlign;
     ctx.textAlign = "left";
-    for (const ch of chars) {
-      ctx.fillText(ch, cursor, y);
-      cursor += charWidth(ch) + tracking;
+    if (TRACKED_TEXT_NATIVE_SPACING) {
+      const prevSpacing = ctx.letterSpacing;
+      const prevKerning = ctx.fontKerning;
+      ctx.letterSpacing = `${tracking}px`;
+      ctx.fontKerning = "none";
+      ctx.fillText(text, cursor, y);
+      ctx.letterSpacing = prevSpacing;
+      ctx.fontKerning = prevKerning;
+    } else {
+      for (const ch of text) {
+        ctx.fillText(ch, cursor, y);
+        cursor += charWidth(ch) + tracking;
+      }
     }
     ctx.textAlign = prevAlign;
     return total;
@@ -12012,7 +12183,8 @@ var __srcSkins = (() => {
     }
     for (const e of extras) if (FX_SPECS[e]) drawModernFx(ctx, e, cx, cy, r, look, t);
     ctx.restore();
-  }  function clipOutsideAvatar(cx, cy, r) {
+  }
+  function clipOutsideAvatar(cx, cy, r) {
     ctx.beginPath();
     ctx.rect(cx - r * 3, cy - r * 3, r * 6, r * 6);
     ctx.arc(cx, cy, r, 0, Math.PI * 2, true);
@@ -13229,15 +13401,41 @@ var __srcSkins = (() => {
     drawMenuToast();
     if (bossTrainOpen) drawBossTrain();
   }
+  var groundShadowSprite = null;
+  var groundShadowSpriteScale = 0;
   function drawGroundShadow(cx, y, rx, ry, alpha = 0.18) {
-    const g = ctx.createRadialGradient(cx, y, 0, cx, y, rx);
-    g.addColorStop(0, `rgba(46,92,124,${alpha})`);
-    g.addColorStop(1, "rgba(46,92,124,0)");
+    if (!groundShadowSprite || groundShadowSpriteScale !== RENDER_SCALE) {
+      const size = 128;
+      const cv = document.createElement("canvas");
+      cv.width = size * RENDER_SCALE;
+      cv.height = 32 * RENDER_SCALE;
+      const c = cv.getContext("2d");
+      if (!c) {
+        const g = ctx.createRadialGradient(cx, y, 0, cx, y, rx);
+        g.addColorStop(0, `rgba(46,92,124,${alpha})`);
+        g.addColorStop(1, "rgba(46,92,124,0)");
+        ctx.save();
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.ellipse(cx, y, rx, ry, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+        return;
+      }
+      c.scale(RENDER_SCALE, RENDER_SCALE);
+      const g = c.createRadialGradient(size / 2, 16, 0, size / 2, 16, size / 2);
+      g.addColorStop(0, "rgba(46,92,124,1)");
+      g.addColorStop(1, "rgba(46,92,124,0)");
+      c.fillStyle = g;
+      c.beginPath();
+      c.ellipse(size / 2, 16, size / 2, 16, 0, 0, Math.PI * 2);
+      c.fill();
+      groundShadowSprite = cv;
+      groundShadowSpriteScale = RENDER_SCALE;
+    }
     ctx.save();
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.ellipse(cx, y, rx, ry, 0, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.globalAlpha *= alpha;
+    ctx.drawImage(groundShadowSprite, cx - rx, y - ry, rx * 2, ry * 2);
     ctx.restore();
   }
   function snowCap(x, y, w, height, fillTop = "#ffffff", fillBottom = "#dceffa") {
@@ -13255,9 +13453,48 @@ var __srcSkins = (() => {
     ctx.fillStyle = g;
     ctx.fill();
   }
+  var snowPlatformSpriteCache = new Map();
+  function snowPlatformSprite(w, h) {
+    const spriteW = Math.round(w * 4) / 4;
+    const key = `${spriteW}:${h}:${RENDER_SCALE}`;
+    let sprite = snowPlatformSpriteCache.get(key);
+    if (sprite) {
+      snowPlatformSpriteCache.delete(key);
+      snowPlatformSpriteCache.set(key, sprite);
+      return sprite;
+    }
+    const cv = document.createElement("canvas");
+    cv.width = Math.ceil(spriteW * RENDER_SCALE);
+    cv.height = Math.ceil(h * RENDER_SCALE);
+    const c = cv.getContext("2d");
+    if (!c) return null;
+    const oldCtx = ctx;
+    ctx = c;
+    c.scale(RENDER_SCALE, RENDER_SCALE);
+    try {
+      drawSnowPlatformBody({ x: 0, y: 0, w: spriteW, h });
+    } finally {
+      ctx = oldCtx;
+    }
+    sprite = { canvas: cv, width: spriteW, height: h };
+    snowPlatformSpriteCache.set(key, sprite);
+    if (snowPlatformSpriteCache.size > 48) {
+      snowPlatformSpriteCache.delete(snowPlatformSpriteCache.keys().next().value);
+    }
+    return sprite;
+  }
   function drawSnowPlatform(p) {
     const { x, y, w, h } = p;
     drawGroundShadow(x + w / 2, y + h + 5, w * 0.58, 5, 0.16);
+    const sprite = snowPlatformSprite(w, h);
+    if (sprite) {
+      ctx.drawImage(sprite.canvas, 0, 0, sprite.width * RENDER_SCALE, sprite.height * RENDER_SCALE, x, y, w, h);
+      return;
+    }
+    drawSnowPlatformBody(p);
+  }
+  function drawSnowPlatformBody(p) {
+    const { x, y, w, h } = p;
     ctx.save();
     const body = ctx.createLinearGradient(0, y, 0, y + h);
     body.addColorStop(0, WINTER.snowMid);
@@ -13521,26 +13758,98 @@ var __srcSkins = (() => {
    * от перка ширины, поэтому число колец и искр считается от p.w, а не задано
    * константой.
    */
-
-  function drawPlatformMagnet(p) {
-    const now = frameNow();
-    const w = p.w;
-    // Геометрия приходит из src/game/field-layout.ts: число колец и искр
-    // считается от текущей ширины платформы.
-    const layout = fieldLayout(p);
-    const cx = layout.glow.x;
-    const cy = layout.glow.y;
-    ctx.save();
-
-    // Свечение вдоль всей платформы.
-    const field = ctx.createRadialGradient(cx, cy, 1, cx, cy, layout.glow.rx);
+  var platformMagnetLayoutCache = new Map();
+  var platformMagnetGlowCache = new Map();
+  var platformMagnetPoleSprite = null;
+  var platformMagnetPoleScale = 0;
+  function platformMagnetLayout(w, h) {
+    let byHeight = platformMagnetLayoutCache.get(w);
+    if (!byHeight) platformMagnetLayoutCache.set(w, byHeight = new Map());
+    let layout = byHeight.get(h);
+    if (!layout) {
+      layout = fieldLayout({ x: 0, y: 0, w, h });
+      byHeight.set(h, layout);
+    }
+    return layout;
+  }
+  function platformMagnetGlow(w, h) {
+    const key = `${w}:${h}:${RENDER_SCALE}`;
+    let sprite = platformMagnetGlowCache.get(key);
+    if (sprite) {
+      platformMagnetGlowCache.delete(key);
+      platformMagnetGlowCache.set(key, sprite);
+      return sprite;
+    }
+    const rx = w * 0.62;
+    const ry = h * 3.1;
+    const cv = document.createElement("canvas");
+    cv.width = Math.ceil(rx * 2 * RENDER_SCALE);
+    cv.height = Math.ceil(ry * 2 * RENDER_SCALE);
+    const c = cv.getContext("2d");
+    if (!c) return null;
+    c.scale(RENDER_SCALE, RENDER_SCALE);
+    const cx = cv.width / RENDER_SCALE / 2;
+    const cy = cv.height / RENDER_SCALE / 2;
+    const field = c.createRadialGradient(cx, cy, 1, cx, cy, rx);
     field.addColorStop(0, "rgba(122,226,255,.26)");
     field.addColorStop(0.55, "rgba(122,226,255,.09)");
     field.addColorStop(1, "rgba(122,226,255,0)");
-    ctx.fillStyle = field;
-    ctx.beginPath();
-    ctx.ellipse(cx, cy, layout.glow.rx, layout.glow.ry, 0, 0, Math.PI * 2);
-    ctx.fill();
+    c.fillStyle = field;
+    c.beginPath();
+    c.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+    c.fill();
+    sprite = { canvas: cv, x: cx, y: cy };
+    platformMagnetGlowCache.set(key, sprite);
+    if (platformMagnetGlowCache.size > 24) {
+      platformMagnetGlowCache.delete(platformMagnetGlowCache.keys().next().value);
+    }
+    return sprite;
+  }
+  function platformMagnetPole() {
+    if (!platformMagnetPoleSprite || platformMagnetPoleScale !== RENDER_SCALE) {
+      const cv = document.createElement("canvas");
+      const size = 18;
+      cv.width = size * RENDER_SCALE;
+      cv.height = size * RENDER_SCALE;
+      const c = cv.getContext("2d");
+      if (!c) return null;
+      c.scale(RENDER_SCALE, RENDER_SCALE);
+      const gradient = c.createRadialGradient(9, 9, 0.5, 9, 9, 9);
+      gradient.addColorStop(0, "rgba(190,248,255,.85)");
+      gradient.addColorStop(1, "rgba(120,226,255,0)");
+      c.fillStyle = gradient;
+      c.beginPath();
+      c.arc(9, 9, 9, 0, Math.PI * 2);
+      c.fill();
+      platformMagnetPoleSprite = cv;
+      platformMagnetPoleScale = RENDER_SCALE;
+    }
+    return platformMagnetPoleSprite;
+  }
+  function drawPlatformMagnet(p) {
+    const now = frameNow();
+    const w = p.w;
+    // Геометрия зависит только от размера; держим её в координатах платформы,
+    // чтобы не пересоздавать кольца, полюса и искры на каждом кадре.
+    const layout = platformMagnetLayout(w, p.h);
+    const cx = p.x + layout.glow.x;
+    const cy = p.y + layout.glow.y;
+    ctx.save();
+
+    // Свечение не меняется между кадрами, поэтому рисуем его из кешированного спрайта.
+    const glow = platformMagnetGlow(w, p.h);
+    if (glow) {
+      ctx.drawImage(glow.canvas, cx - glow.x, cy - glow.y);
+    } else {
+      const field = ctx.createRadialGradient(cx, cy, 1, cx, cy, layout.glow.rx);
+      field.addColorStop(0, "rgba(122,226,255,.26)");
+      field.addColorStop(0.55, "rgba(122,226,255,.09)");
+      field.addColorStop(1, "rgba(122,226,255,0)");
+      ctx.fillStyle = field;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, layout.glow.rx, layout.glow.ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     // Кольца уходят вверх и гаснут.
     for (const ring of layout.rings) {
@@ -13551,25 +13860,38 @@ var __srcSkins = (() => {
       ctx.strokeStyle = "rgba(150,240,255,1)";
       ctx.lineWidth = 1.5 - phase * 0.7;
       ctx.beginPath();
-      ctx.ellipse(ring.x, ring.baseY - phase * 11, ring.rx, 2.2 + phase * 1.2, 0, 0, Math.PI * 2);
+      ctx.ellipse(p.x + ring.x, p.y + ring.baseY - phase * 11, ring.rx, 2.2 + phase * 1.2, 0, 0, Math.PI * 2);
       ctx.stroke();
     }
     ctx.globalAlpha = 1;
 
     // Полюса на самых концах.
+    const poleSprite = platformMagnetPole();
     for (const pole of layout.poles) {
       const pulse = polePulse(now, pole.side);
-      const gradient = ctx.createRadialGradient(pole.x, pole.y, 0.5, pole.x, pole.y, 9);
-      gradient.addColorStop(0, "rgba(190,248,255," + (0.85 * pulse).toFixed(2) + ")");
-      gradient.addColorStop(1, "rgba(120,226,255,0)");
-      ctx.fillStyle = gradient;
+      const poleX = p.x + pole.x;
+      const poleY = p.y + pole.y;
+      if (poleSprite) {
+        ctx.save();
+        ctx.globalAlpha *= pulse;
+        ctx.drawImage(poleSprite, poleX - 9, poleY - 9);
+        ctx.restore();
+      } else {
+        const gradient = ctx.createRadialGradient(poleX, poleY, 0.5, poleX, poleY, 9);
+        gradient.addColorStop(0, "rgba(190,248,255," + (0.85 * pulse).toFixed(2) + ")");
+        gradient.addColorStop(1, "rgba(120,226,255,0)");
+        ctx.fillStyle = gradient;
+        ctx.beginPath();
+        ctx.arc(poleX, poleY, 9, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.save();
+      ctx.globalAlpha *= 0.7 + 0.3 * pulse;
+      ctx.fillStyle = "rgba(232,254,255,1)";
       ctx.beginPath();
-      ctx.arc(pole.x, pole.y, 9, 0, Math.PI * 2);
+      ctx.arc(poleX, poleY, 1.5, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = "rgba(232,254,255," + (0.7 + 0.3 * pulse).toFixed(2) + ")";
-      ctx.beginPath();
-      ctx.arc(pole.x, pole.y, 1.5, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.restore();
     }
 
     // Блик по кромке, растянутый на ширину.
@@ -13581,7 +13903,7 @@ var __srcSkins = (() => {
     const sparkCount = layout.sparks.length;
     for (let i = 0; i < sparkCount; i++) {
       const angle = now * 1.1 + i * (Math.PI * 2 / sparkCount);
-      const baseX = layout.sparks[i].x;
+      const baseX = p.x + layout.sparks[i].x;
       const sx = baseX + Math.cos(angle) * 7;
       const sy = cy - 4 + Math.sin(angle * 1.3) * 8;
       const twinkle = 0.4 + 0.6 * Math.abs(Math.sin(angle * 2.1 + i));
@@ -13597,7 +13919,31 @@ var __srcSkins = (() => {
 
   // Пружинка-подбор: сердечник на поле платформы. Тела и штриховки нет —
   // поле рисует сама платформа, см. drawPlatformMagnet.
+  var springCoreSprite = null;
+  var springCoreSpriteScale = 0;
+  function getSpringCoreSprite() {
+    if (!springCoreSprite || springCoreSpriteScale !== RENDER_SCALE) {
+      const cv = document.createElement("canvas");
+      cv.width = 16 * RENDER_SCALE;
+      cv.height = 16 * RENDER_SCALE;
+      const c = cv.getContext("2d");
+      if (!c) return null;
+      c.scale(RENDER_SCALE, RENDER_SCALE);
+      const core = c.createRadialGradient(8, 8, 0.5, 8, 8, 8);
+      core.addColorStop(0, "rgba(236,254,255,.98)");
+      core.addColorStop(0.45, "rgba(140,232,255,.75)");
+      core.addColorStop(1, "rgba(120,226,255,0)");
+      c.fillStyle = core;
+      c.beginPath();
+      c.arc(8, 8, 8, 0, Math.PI * 2);
+      c.fill();
+      springCoreSprite = cv;
+      springCoreSpriteScale = RENDER_SCALE;
+    }
+    return springCoreSprite;
+  }
   function drawSpring(s) {
+    if (s.y > WORLD_H + 8 || s.y + 24 < -8) return;
     const w = 20;
     const cx = s.x + w / 2;
     const now = frameNow();
@@ -13606,25 +13952,33 @@ var __srcSkins = (() => {
     ctx.save();
 
     // Мягкое ядро.
-    const core = ctx.createRadialGradient(cx, cy, 0.5, cx, cy, 8);
-    core.addColorStop(0, "rgba(236,254,255,.98)");
-    core.addColorStop(0.45, "rgba(140,232,255,.75)");
-    core.addColorStop(1, "rgba(120,226,255,0)");
-    ctx.fillStyle = core;
-    ctx.beginPath();
-    ctx.arc(cx, cy, 8, 0, Math.PI * 2);
-    ctx.fill();
+    const core = getSpringCoreSprite();
+    if (core) {
+      ctx.drawImage(core, cx - 8, cy - 8);
+    } else {
+      const gradient = ctx.createRadialGradient(cx, cy, 0.5, cx, cy, 8);
+      gradient.addColorStop(0, "rgba(236,254,255,.98)");
+      gradient.addColorStop(0.45, "rgba(140,232,255,.75)");
+      gradient.addColorStop(1, "rgba(120,226,255,0)");
+      ctx.fillStyle = gradient;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 8, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     // Два витка катушки, без насечек.
     const pulse = 0.5 + 0.5 * Math.sin(now * 3);
+    ctx.save();
+    ctx.globalAlpha *= 0.55 + pulse * 0.3;
+    ctx.strokeStyle = "rgba(120,226,255,1)";
     for (let i = 0; i < 2; i++) {
       const coilY = cy - 1 + i * 3.6;
-      ctx.strokeStyle = "rgba(120,226,255," + (0.55 + pulse * 0.3).toFixed(2) + ")";
       ctx.lineWidth = 1.6;
       ctx.beginPath();
       ctx.ellipse(cx, coilY, 4.6 - i * 1.1, 1.5, 0, 0, Math.PI * 2);
       ctx.stroke();
     }
+    ctx.restore();
 
     // Центральная точка.
     ctx.fillStyle = "rgba(250,255,255,.95)";
@@ -13648,37 +14002,16 @@ var __srcSkins = (() => {
     ctx.restore();
   }
 
-  function drawCoin(c) {
-    const t = frameNow();
-    const spin = Math.cos(t * 2.2 + (c.phase || c.x * 0.05));
-    const squashX = Math.max(0.12, Math.abs(spin));
-    const r = c.r || 9;
-    const cx = c.x;
-    const cy = c.y + Math.sin(t * 2.6 + (c.phase || 0)) * 1.2;
-    const halo = cachedRadial("coin.halo", 0, 0, r * 0.4, 0, 0, r * 2.1, [
-      [0, "rgba(255,214,90,.34)"],
-      [1, "rgba(255,214,90,0)"]
-    ]);
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.fillStyle = halo;
-    ctx.beginPath();
-    ctx.arc(0, 0, r * 2.1, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-    drawGroundShadow(cx, c.y + r + 5, r * 0.85, 2.6, 0.14);
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.scale(squashX, 1);
+  var coinFaceSpriteCache = new Map();
+  function drawCoinFace(r) {
     ctx.beginPath();
     ctx.arc(0, 0, r, 0, Math.PI * 2);
     ctx.fillStyle = "#8a5a00";
     ctx.fill();
-    const rim = cachedRadial("coin.rim", -r * 0.35, -r * 0.42, r * 0.1, 0, 0, r, [
-      [0, "#fff8c4"],
-      [0.48, "#ffd23f"],
-      [1, "#c98700"]
-    ]);
+    const rim = ctx.createRadialGradient(-r * 0.35, -r * 0.42, r * 0.1, 0, 0, r);
+    rim.addColorStop(0, "#fff8c4");
+    rim.addColorStop(0.48, "#ffd23f");
+    rim.addColorStop(1, "#c98700");
     ctx.beginPath();
     ctx.arc(0, 0, r * 0.92, 0, Math.PI * 2);
     ctx.fillStyle = rim;
@@ -13702,6 +14035,61 @@ var __srcSkins = (() => {
       ctx.lineTo(Math.cos(a) * r * 0.4, Math.sin(a) * r * 0.4);
       ctx.stroke();
     }
+  }
+  function coinFaceSprite(r) {
+    const spriteR = Math.round(r * 4) / 4;
+    const key = `${spriteR}:${RENDER_SCALE}`;
+    let sprite = coinFaceSpriteCache.get(key);
+    if (sprite) {
+      coinFaceSpriteCache.delete(key);
+      coinFaceSpriteCache.set(key, sprite);
+      return sprite;
+    }
+    const cv = document.createElement("canvas");
+    cv.width = Math.ceil(spriteR * 2 * RENDER_SCALE);
+    cv.height = Math.ceil(spriteR * 2 * RENDER_SCALE);
+    const c = cv.getContext("2d");
+    if (!c) return null;
+    const oldCtx = ctx;
+    ctx = c;
+    c.scale(RENDER_SCALE, RENDER_SCALE);
+    c.translate(spriteR, spriteR);
+    try {
+      drawCoinFace(spriteR);
+    } finally {
+      ctx = oldCtx;
+    }
+    sprite = { canvas: cv };
+    coinFaceSpriteCache.set(key, sprite);
+    if (coinFaceSpriteCache.size > 8) coinFaceSpriteCache.delete(coinFaceSpriteCache.keys().next().value);
+    return sprite;
+  }
+  function drawCoin(c) {
+    const r = c.r || 9;
+    if (c.y + r * 2.1 < -10 || c.y - r - 10 > WORLD_H + 10) return;
+    const t = frameNow();
+    const spin = Math.cos(t * 2.2 + (c.phase || c.x * 0.05));
+    const squashX = Math.max(0.12, Math.abs(spin));
+    const cx = c.x;
+    const cy = c.y + Math.sin(t * 2.6 + (c.phase || 0)) * 1.2;
+    const halo = cachedRadial("coin.halo", 0, 0, r * 0.4, 0, 0, r * 2.1, [
+      [0, "rgba(255,214,90,.34)"],
+      [1, "rgba(255,214,90,0)"]
+    ]);
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 2.1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    drawGroundShadow(cx, c.y + r + 5, r * 0.85, 2.6, 0.14);
+    const face = coinFaceSprite(r);
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(squashX, 1);
+    if (face) ctx.drawImage(face.canvas, -r, -r, r * 2, r * 2);
+    else drawCoinFace(r);
     ctx.restore();
     if (squashX > 0.85) {
       const sparkle = (squashX - 0.85) / 0.15;
@@ -13782,7 +14170,8 @@ var __srcSkins = (() => {
     ctx.closePath();
     ctx.fill();
     ctx.restore();
-  }  function drawBird(bird) {
+  }
+  function drawBird(bird) {
     if (avalancheRocks.has(bird)) {
       drawAvalancheRock(bird);
       return;
@@ -14036,6 +14425,8 @@ var __srcSkins = (() => {
     return platformSelected[type] || baseSkinId(type);
   }
   function drawPlatform(p) {
+    const margin = p.spring ? Math.max(14, p.h * 3.1 + 12) : 14;
+    if (p.y > WORLD_H + margin || p.y + p.h < -margin) return;
     const skin = PLATFORM_SKIN_BY_ID[equippedPlatformSkinId(p.type)];
     if (!skin || skin.tier === "base") drawPlatformBase(p);
     else drawThemedPlatform(p, skin);
@@ -14632,8 +15023,9 @@ var __srcSkins = (() => {
     saveControls();
     sfx.click();
   }
+  var coarsePointerQuery = typeof window.matchMedia === "function" ? window.matchMedia("(pointer: coarse)") : null;
   function isCoarsePointer() {
-    return typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
+    return !!(coarsePointerQuery && coarsePointerQuery.matches);
   }
   function inZone(point, zone) {
     return point.x >= zone.x && point.x <= zone.x + zone.w && point.y >= zone.y && point.y <= zone.y + zone.h;
@@ -14806,7 +15198,8 @@ var __srcSkins = (() => {
     { x: 0.184, y: 0.515, rx: 0.048, ry: 0.083 },
     { x: 0.743, y: 0.49, rx: 0.055, ry: 0.09 }
   ];
-  var BOSS_TEETH = { x0: 0.25, x1: 0.74, y: 0.72, h: 0.1, n: 6 };  var BOSS_STEP_SCORE = 3e4;
+  var BOSS_TEETH = { x0: 0.25, x1: 0.74, y: 0.72, h: 0.1, n: 6 };
+  var BOSS_STEP_SCORE = 3e4;
   var BOSS_TOP = 300;
   var BOSS_H = 60;
   var BOSS_W = 120;
@@ -20083,6 +20476,10 @@ var __srcSkins = (() => {
     ctx.restore();
   }
   function drawWorld() {
+    if (duelIsActive()) {
+      duelDraw(ctx);
+      return;
+    }
     verticalPlatforms.forEach(drawVerticalPlatform);
     fallingPlatforms.forEach(drawPlatform);
     platforms.forEach(drawPlatform);
@@ -20154,10 +20551,31 @@ var __srcSkins = (() => {
       drawRafHandle = requestAnimationFrame(draw);
     }
   }
+  var duelRenderScaleLimit = 4;
+  var duelSlowFrames = 0;
   function draw(timestamp) {
     drawRafHandle = null;
     if (document.hidden) return;
     const frameWorkStartedAt = fpsDebugEnabled ? performance.now() : 0;
+    const inDuel = duelIsActive();
+    let scaleLimit = duelRenderScaleLimit;
+    if (!inDuel) {
+      duelSlowFrames = 0;
+      scaleLimit = 4;
+    } else if (currentState === STATE.PLAYING && RENDER_SCALE > 1 && lastFrameTime) {
+      const interval = timestamp - lastFrameTime;
+      if (interval >= 45) duelSlowFrames += RENDER_SCALE > 2 ? 2 : 1;
+      else if (interval >= 25 && RENDER_SCALE > 2) duelSlowFrames++;
+      else duelSlowFrames = Math.max(0, duelSlowFrames - 1);
+      if (RENDER_SCALE > 2 && duelSlowFrames >= 4) scaleLimit = 2;
+      else if (RENDER_SCALE === 2 && duelSlowFrames >= 8) scaleLimit = 1;
+    }
+    // Сначала 800×1200. До 400×600 снижаем только при продолжающихся просадках.
+    if (scaleLimit !== duelRenderScaleLimit) {
+      duelRenderScaleLimit = scaleLimit;
+      duelSlowFrames = 0;
+      applyRenderScale();
+    }
     const frameMs = lastRealTs ? Math.max(0, Math.min(timestamp - lastRealTs, MAX_FRAME_MS)) : SIM_STEP_MS;
     lastRealTs = timestamp;
     const dt = lastFrameTime ? Math.min((timestamp - lastFrameTime) / (1e3 / 60), 2) : 1;
@@ -20168,8 +20586,11 @@ var __srcSkins = (() => {
       updateMenu(dt);
       drawMenu();
     } else {
-      drawBackground();
-      if (!duelIsActive() && (currentState === STATE.PLAYING || currentState === STATE.PAUSE)) {
+      const inDuel = duelIsActive();
+      const cameraMoves = currentState !== STATE.PAUSE && (screenShake.x !== 0 || screenShake.y !== 0);
+      // Арена закрывает фон забега. При тряске фон остаётся виден по краям.
+      if (!inDuel || cameraMoves) drawBackground();
+      if (!inDuel && (currentState === STATE.PLAYING || currentState === STATE.PAUSE)) {
         const vg = ctx.createRadialGradient(200, 300, 160, 200, 300, 420);
         vg.addColorStop(0, "rgba(15,61,92,0)");
         vg.addColorStop(0.72, "rgba(15,61,92,.04)");
@@ -20177,9 +20598,11 @@ var __srcSkins = (() => {
         ctx.fillStyle = vg;
         ctx.fillRect(0, 0, WORLD_W, WORLD_H);
       }
-      drawSnow(dt);
-      if (eventActive("blizzard")) drawBlizzard();
-      drawWindStreaks();
+      drawSnow(dt, !inDuel || cameraMoves);
+      if (!inDuel || cameraMoves) {
+        if (eventActive("blizzard")) drawBlizzard();
+        drawWindStreaks();
+      }
       ctx.save();
       if (currentState !== STATE.PAUSE) ctx.translate(screenShake.x, screenShake.y);
       drawWorld();
@@ -21027,7 +21450,7 @@ var __srcSkins = (() => {
   function applyRenderScale() {
     const cssW = canvas.getBoundingClientRect().width || WORLD_W;
     const dpr = window.devicePixelRatio || 1;
-    const next = Math.max(1, Math.min(4, Math.ceil(cssW / WORLD_W * dpr)));
+    const next = Math.max(1, Math.min(duelRenderScaleLimit, Math.ceil(cssW / WORLD_W * dpr)));
     if (next === RENDER_SCALE) return;
     RENDER_SCALE = next;
     canvas.width = WORLD_W * RENDER_SCALE;

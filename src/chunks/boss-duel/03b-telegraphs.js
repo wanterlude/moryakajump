@@ -126,14 +126,36 @@
     duelBackdropCache[key] = cv;
     return cv;
   }
+  var duelAuroraLayer = null;
+  var duelAuroraTick = -1;
+  function duelDrawAurora(c, frame) {
+    // Мягкое свечение можно рисовать в половинном разрешении и обновлять через кадр.
+    const tick = Math.floor(frame / 2);
+    if (!duelAuroraLayer) {
+      duelAuroraLayer = document.createElement("canvas");
+      duelAuroraLayer.width = DUEL_W / 2;
+      duelAuroraLayer.height = 160;
+    }
+    if (tick !== duelAuroraTick) {
+      const layer = duelAuroraLayer.getContext("2d");
+      layer.setTransform(0.5, 0, 0, 0.5, 0, 0);
+      layer.clearRect(0, 0, DUEL_W, 320);
+      duelAuroraCloud(layer, tick * 2, 0, "#6ff0c4", "#9de8ff", 1.25);
+      duelAuroraCloud(layer, tick * 2, 42, "#9d9bff", "#b6eaff", 0.85);
+      duelAuroraTick = tick;
+    }
+    c.save();
+    c.globalCompositeOperation = "lighter";
+    c.drawImage(duelAuroraLayer, 0, 0, DUEL_W, 320);
+    c.restore();
+  }
   function duelDrawBackdrop(c) {
     c.drawImage(duelBackdropFor(duelState.arena), 0, 0);
     const t = duelState.frame;
 
     // Каньон и лавина — дневные арены: аврора им не идёт.
     if (duelState.arena !== "canyon" && duelState.arena !== "avalanche") {
-      duelAuroraCloud(c, t, 0, "#6ff0c4", "#9de8ff", 1.25);
-      duelAuroraCloud(c, t, 42, "#9d9bff", "#b6eaff", 0.85);
+      duelDrawAurora(c, t);
     }
 
     const tint = DUEL_PHASE_TINTS[duelState.level] || DUEL_PHASE_TINTS[0];

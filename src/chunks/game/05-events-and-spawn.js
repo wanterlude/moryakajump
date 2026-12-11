@@ -249,10 +249,13 @@
     dailyAdd("platforms", 1);
   }
   var keys = {};
-  // Геймпад: опрос идёт каждый кадр, но флаги поднимаются только если он реально
-  // подключён — без пада управление ведёт себя ровно как раньше.
+  // Подключённый геймпад опрашиваем каждый кадр; без него периодически проверяем
+  // подключение, а событие браузера включает опрос сразу.
   var padInput = { left: false, right: false, axis: 0, connected: false };
   var padPrev = { jump: false, start: false };
+  var padPresent = false;
+  var padNextProbeAt = 0;
+  var PAD_REPROBE_MS = 120;
   var PAD_DEADZONE = 0.35;
   function padJumpPressed() {
     if (currentState === STATE.PLAYING) {
@@ -275,16 +278,22 @@
     padInput.axis = 0;
     padInput.connected = false;
     if (!navigator.getGamepads) return;
+    const now = performance.now();
+    if (!padPresent && now < padNextProbeAt) return;
+    if (!padPresent) padNextProbeAt = now + PAD_REPROBE_MS;
     var pads = navigator.getGamepads();
     var pad = null;
     for (var i = 0; i < pads.length; i++) {
       if (pads[i] && pads[i].connected) { pad = pads[i]; break; }
     }
     if (!pad) {
+      padPresent = false;
       padPrev.jump = false;
       padPrev.start = false;
       return;
     }
+    padPresent = true;
+    padNextProbeAt = 0;
     padInput.connected = true;
     var axis = pad.axes && pad.axes.length ? pad.axes[0] : 0;
     var magnitude = Math.abs(axis);
@@ -308,7 +317,13 @@
     padPrev.start = start;
   }
   window.addEventListener("gamepadconnected", () => {
+    padPresent = true;
+    padNextProbeAt = 0;
     setMenuMessage("Геймпад подключён", "A — прыжок, START — пауза");
+  });
+  window.addEventListener("gamepaddisconnected", () => {
+    padPresent = true;
+    padNextProbeAt = 0;
   });
   function resetGame() {
     player = { x: 185, y: 500, vx: 0, dy: 0, score: 0 };

@@ -268,15 +268,41 @@
     drawMenuToast();
     if (bossTrainOpen) drawBossTrain();
   }
+  var groundShadowSprite = null;
+  var groundShadowSpriteScale = 0;
   function drawGroundShadow(cx, y, rx, ry, alpha = 0.18) {
-    const g = ctx.createRadialGradient(cx, y, 0, cx, y, rx);
-    g.addColorStop(0, `rgba(46,92,124,${alpha})`);
-    g.addColorStop(1, "rgba(46,92,124,0)");
+    if (!groundShadowSprite || groundShadowSpriteScale !== RENDER_SCALE) {
+      const size = 128;
+      const cv = document.createElement("canvas");
+      cv.width = size * RENDER_SCALE;
+      cv.height = 32 * RENDER_SCALE;
+      const c = cv.getContext("2d");
+      if (!c) {
+        const g = ctx.createRadialGradient(cx, y, 0, cx, y, rx);
+        g.addColorStop(0, `rgba(46,92,124,${alpha})`);
+        g.addColorStop(1, "rgba(46,92,124,0)");
+        ctx.save();
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.ellipse(cx, y, rx, ry, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+        return;
+      }
+      c.scale(RENDER_SCALE, RENDER_SCALE);
+      const g = c.createRadialGradient(size / 2, 16, 0, size / 2, 16, size / 2);
+      g.addColorStop(0, "rgba(46,92,124,1)");
+      g.addColorStop(1, "rgba(46,92,124,0)");
+      c.fillStyle = g;
+      c.beginPath();
+      c.ellipse(size / 2, 16, size / 2, 16, 0, 0, Math.PI * 2);
+      c.fill();
+      groundShadowSprite = cv;
+      groundShadowSpriteScale = RENDER_SCALE;
+    }
     ctx.save();
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.ellipse(cx, y, rx, ry, 0, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.globalAlpha *= alpha;
+    ctx.drawImage(groundShadowSprite, cx - rx, y - ry, rx * 2, ry * 2);
     ctx.restore();
   }
   function snowCap(x, y, w, height, fillTop = "#ffffff", fillBottom = "#dceffa") {
@@ -294,9 +320,48 @@
     ctx.fillStyle = g;
     ctx.fill();
   }
+  var snowPlatformSpriteCache = new Map();
+  function snowPlatformSprite(w, h) {
+    const spriteW = Math.round(w * 4) / 4;
+    const key = `${spriteW}:${h}:${RENDER_SCALE}`;
+    let sprite = snowPlatformSpriteCache.get(key);
+    if (sprite) {
+      snowPlatformSpriteCache.delete(key);
+      snowPlatformSpriteCache.set(key, sprite);
+      return sprite;
+    }
+    const cv = document.createElement("canvas");
+    cv.width = Math.ceil(spriteW * RENDER_SCALE);
+    cv.height = Math.ceil(h * RENDER_SCALE);
+    const c = cv.getContext("2d");
+    if (!c) return null;
+    const oldCtx = ctx;
+    ctx = c;
+    c.scale(RENDER_SCALE, RENDER_SCALE);
+    try {
+      drawSnowPlatformBody({ x: 0, y: 0, w: spriteW, h });
+    } finally {
+      ctx = oldCtx;
+    }
+    sprite = { canvas: cv, width: spriteW, height: h };
+    snowPlatformSpriteCache.set(key, sprite);
+    if (snowPlatformSpriteCache.size > 48) {
+      snowPlatformSpriteCache.delete(snowPlatformSpriteCache.keys().next().value);
+    }
+    return sprite;
+  }
   function drawSnowPlatform(p) {
     const { x, y, w, h } = p;
     drawGroundShadow(x + w / 2, y + h + 5, w * 0.58, 5, 0.16);
+    const sprite = snowPlatformSprite(w, h);
+    if (sprite) {
+      ctx.drawImage(sprite.canvas, 0, 0, sprite.width * RENDER_SCALE, sprite.height * RENDER_SCALE, x, y, w, h);
+      return;
+    }
+    drawSnowPlatformBody(p);
+  }
+  function drawSnowPlatformBody(p) {
+    const { x, y, w, h } = p;
     ctx.save();
     const body = ctx.createLinearGradient(0, y, 0, y + h);
     body.addColorStop(0, WINTER.snowMid);
@@ -560,26 +625,98 @@
    * от перка ширины, поэтому число колец и искр считается от p.w, а не задано
    * константой.
    */
-
-  function drawPlatformMagnet(p) {
-    const now = frameNow();
-    const w = p.w;
-    // Геометрия приходит из src/game/field-layout.ts: число колец и искр
-    // считается от текущей ширины платформы.
-    const layout = fieldLayout(p);
-    const cx = layout.glow.x;
-    const cy = layout.glow.y;
-    ctx.save();
-
-    // Свечение вдоль всей платформы.
-    const field = ctx.createRadialGradient(cx, cy, 1, cx, cy, layout.glow.rx);
+  var platformMagnetLayoutCache = new Map();
+  var platformMagnetGlowCache = new Map();
+  var platformMagnetPoleSprite = null;
+  var platformMagnetPoleScale = 0;
+  function platformMagnetLayout(w, h) {
+    let byHeight = platformMagnetLayoutCache.get(w);
+    if (!byHeight) platformMagnetLayoutCache.set(w, byHeight = new Map());
+    let layout = byHeight.get(h);
+    if (!layout) {
+      layout = fieldLayout({ x: 0, y: 0, w, h });
+      byHeight.set(h, layout);
+    }
+    return layout;
+  }
+  function platformMagnetGlow(w, h) {
+    const key = `${w}:${h}:${RENDER_SCALE}`;
+    let sprite = platformMagnetGlowCache.get(key);
+    if (sprite) {
+      platformMagnetGlowCache.delete(key);
+      platformMagnetGlowCache.set(key, sprite);
+      return sprite;
+    }
+    const rx = w * 0.62;
+    const ry = h * 3.1;
+    const cv = document.createElement("canvas");
+    cv.width = Math.ceil(rx * 2 * RENDER_SCALE);
+    cv.height = Math.ceil(ry * 2 * RENDER_SCALE);
+    const c = cv.getContext("2d");
+    if (!c) return null;
+    c.scale(RENDER_SCALE, RENDER_SCALE);
+    const cx = cv.width / RENDER_SCALE / 2;
+    const cy = cv.height / RENDER_SCALE / 2;
+    const field = c.createRadialGradient(cx, cy, 1, cx, cy, rx);
     field.addColorStop(0, "rgba(122,226,255,.26)");
     field.addColorStop(0.55, "rgba(122,226,255,.09)");
     field.addColorStop(1, "rgba(122,226,255,0)");
-    ctx.fillStyle = field;
-    ctx.beginPath();
-    ctx.ellipse(cx, cy, layout.glow.rx, layout.glow.ry, 0, 0, Math.PI * 2);
-    ctx.fill();
+    c.fillStyle = field;
+    c.beginPath();
+    c.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+    c.fill();
+    sprite = { canvas: cv, x: cx, y: cy };
+    platformMagnetGlowCache.set(key, sprite);
+    if (platformMagnetGlowCache.size > 24) {
+      platformMagnetGlowCache.delete(platformMagnetGlowCache.keys().next().value);
+    }
+    return sprite;
+  }
+  function platformMagnetPole() {
+    if (!platformMagnetPoleSprite || platformMagnetPoleScale !== RENDER_SCALE) {
+      const cv = document.createElement("canvas");
+      const size = 18;
+      cv.width = size * RENDER_SCALE;
+      cv.height = size * RENDER_SCALE;
+      const c = cv.getContext("2d");
+      if (!c) return null;
+      c.scale(RENDER_SCALE, RENDER_SCALE);
+      const gradient = c.createRadialGradient(9, 9, 0.5, 9, 9, 9);
+      gradient.addColorStop(0, "rgba(190,248,255,.85)");
+      gradient.addColorStop(1, "rgba(120,226,255,0)");
+      c.fillStyle = gradient;
+      c.beginPath();
+      c.arc(9, 9, 9, 0, Math.PI * 2);
+      c.fill();
+      platformMagnetPoleSprite = cv;
+      platformMagnetPoleScale = RENDER_SCALE;
+    }
+    return platformMagnetPoleSprite;
+  }
+  function drawPlatformMagnet(p) {
+    const now = frameNow();
+    const w = p.w;
+    // Геометрия зависит только от размера; держим её в координатах платформы,
+    // чтобы не пересоздавать кольца, полюса и искры на каждом кадре.
+    const layout = platformMagnetLayout(w, p.h);
+    const cx = p.x + layout.glow.x;
+    const cy = p.y + layout.glow.y;
+    ctx.save();
+
+    // Свечение не меняется между кадрами, поэтому рисуем его из кешированного спрайта.
+    const glow = platformMagnetGlow(w, p.h);
+    if (glow) {
+      ctx.drawImage(glow.canvas, cx - glow.x, cy - glow.y);
+    } else {
+      const field = ctx.createRadialGradient(cx, cy, 1, cx, cy, layout.glow.rx);
+      field.addColorStop(0, "rgba(122,226,255,.26)");
+      field.addColorStop(0.55, "rgba(122,226,255,.09)");
+      field.addColorStop(1, "rgba(122,226,255,0)");
+      ctx.fillStyle = field;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, layout.glow.rx, layout.glow.ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     // Кольца уходят вверх и гаснут.
     for (const ring of layout.rings) {
@@ -590,25 +727,38 @@
       ctx.strokeStyle = "rgba(150,240,255,1)";
       ctx.lineWidth = 1.5 - phase * 0.7;
       ctx.beginPath();
-      ctx.ellipse(ring.x, ring.baseY - phase * 11, ring.rx, 2.2 + phase * 1.2, 0, 0, Math.PI * 2);
+      ctx.ellipse(p.x + ring.x, p.y + ring.baseY - phase * 11, ring.rx, 2.2 + phase * 1.2, 0, 0, Math.PI * 2);
       ctx.stroke();
     }
     ctx.globalAlpha = 1;
 
     // Полюса на самых концах.
+    const poleSprite = platformMagnetPole();
     for (const pole of layout.poles) {
       const pulse = polePulse(now, pole.side);
-      const gradient = ctx.createRadialGradient(pole.x, pole.y, 0.5, pole.x, pole.y, 9);
-      gradient.addColorStop(0, "rgba(190,248,255," + (0.85 * pulse).toFixed(2) + ")");
-      gradient.addColorStop(1, "rgba(120,226,255,0)");
-      ctx.fillStyle = gradient;
+      const poleX = p.x + pole.x;
+      const poleY = p.y + pole.y;
+      if (poleSprite) {
+        ctx.save();
+        ctx.globalAlpha *= pulse;
+        ctx.drawImage(poleSprite, poleX - 9, poleY - 9);
+        ctx.restore();
+      } else {
+        const gradient = ctx.createRadialGradient(poleX, poleY, 0.5, poleX, poleY, 9);
+        gradient.addColorStop(0, "rgba(190,248,255," + (0.85 * pulse).toFixed(2) + ")");
+        gradient.addColorStop(1, "rgba(120,226,255,0)");
+        ctx.fillStyle = gradient;
+        ctx.beginPath();
+        ctx.arc(poleX, poleY, 9, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.save();
+      ctx.globalAlpha *= 0.7 + 0.3 * pulse;
+      ctx.fillStyle = "rgba(232,254,255,1)";
       ctx.beginPath();
-      ctx.arc(pole.x, pole.y, 9, 0, Math.PI * 2);
+      ctx.arc(poleX, poleY, 1.5, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = "rgba(232,254,255," + (0.7 + 0.3 * pulse).toFixed(2) + ")";
-      ctx.beginPath();
-      ctx.arc(pole.x, pole.y, 1.5, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.restore();
     }
 
     // Блик по кромке, растянутый на ширину.
@@ -620,7 +770,7 @@
     const sparkCount = layout.sparks.length;
     for (let i = 0; i < sparkCount; i++) {
       const angle = now * 1.1 + i * (Math.PI * 2 / sparkCount);
-      const baseX = layout.sparks[i].x;
+      const baseX = p.x + layout.sparks[i].x;
       const sx = baseX + Math.cos(angle) * 7;
       const sy = cy - 4 + Math.sin(angle * 1.3) * 8;
       const twinkle = 0.4 + 0.6 * Math.abs(Math.sin(angle * 2.1 + i));
@@ -636,7 +786,31 @@
 
   // Пружинка-подбор: сердечник на поле платформы. Тела и штриховки нет —
   // поле рисует сама платформа, см. drawPlatformMagnet.
+  var springCoreSprite = null;
+  var springCoreSpriteScale = 0;
+  function getSpringCoreSprite() {
+    if (!springCoreSprite || springCoreSpriteScale !== RENDER_SCALE) {
+      const cv = document.createElement("canvas");
+      cv.width = 16 * RENDER_SCALE;
+      cv.height = 16 * RENDER_SCALE;
+      const c = cv.getContext("2d");
+      if (!c) return null;
+      c.scale(RENDER_SCALE, RENDER_SCALE);
+      const core = c.createRadialGradient(8, 8, 0.5, 8, 8, 8);
+      core.addColorStop(0, "rgba(236,254,255,.98)");
+      core.addColorStop(0.45, "rgba(140,232,255,.75)");
+      core.addColorStop(1, "rgba(120,226,255,0)");
+      c.fillStyle = core;
+      c.beginPath();
+      c.arc(8, 8, 8, 0, Math.PI * 2);
+      c.fill();
+      springCoreSprite = cv;
+      springCoreSpriteScale = RENDER_SCALE;
+    }
+    return springCoreSprite;
+  }
   function drawSpring(s) {
+    if (s.y > WORLD_H + 8 || s.y + 24 < -8) return;
     const w = 20;
     const cx = s.x + w / 2;
     const now = frameNow();
@@ -645,25 +819,33 @@
     ctx.save();
 
     // Мягкое ядро.
-    const core = ctx.createRadialGradient(cx, cy, 0.5, cx, cy, 8);
-    core.addColorStop(0, "rgba(236,254,255,.98)");
-    core.addColorStop(0.45, "rgba(140,232,255,.75)");
-    core.addColorStop(1, "rgba(120,226,255,0)");
-    ctx.fillStyle = core;
-    ctx.beginPath();
-    ctx.arc(cx, cy, 8, 0, Math.PI * 2);
-    ctx.fill();
+    const core = getSpringCoreSprite();
+    if (core) {
+      ctx.drawImage(core, cx - 8, cy - 8);
+    } else {
+      const gradient = ctx.createRadialGradient(cx, cy, 0.5, cx, cy, 8);
+      gradient.addColorStop(0, "rgba(236,254,255,.98)");
+      gradient.addColorStop(0.45, "rgba(140,232,255,.75)");
+      gradient.addColorStop(1, "rgba(120,226,255,0)");
+      ctx.fillStyle = gradient;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 8, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     // Два витка катушки, без насечек.
     const pulse = 0.5 + 0.5 * Math.sin(now * 3);
+    ctx.save();
+    ctx.globalAlpha *= 0.55 + pulse * 0.3;
+    ctx.strokeStyle = "rgba(120,226,255,1)";
     for (let i = 0; i < 2; i++) {
       const coilY = cy - 1 + i * 3.6;
-      ctx.strokeStyle = "rgba(120,226,255," + (0.55 + pulse * 0.3).toFixed(2) + ")";
       ctx.lineWidth = 1.6;
       ctx.beginPath();
       ctx.ellipse(cx, coilY, 4.6 - i * 1.1, 1.5, 0, 0, Math.PI * 2);
       ctx.stroke();
     }
+    ctx.restore();
 
     // Центральная точка.
     ctx.fillStyle = "rgba(250,255,255,.95)";
@@ -687,37 +869,16 @@
     ctx.restore();
   }
 
-  function drawCoin(c) {
-    const t = frameNow();
-    const spin = Math.cos(t * 2.2 + (c.phase || c.x * 0.05));
-    const squashX = Math.max(0.12, Math.abs(spin));
-    const r = c.r || 9;
-    const cx = c.x;
-    const cy = c.y + Math.sin(t * 2.6 + (c.phase || 0)) * 1.2;
-    const halo = cachedRadial("coin.halo", 0, 0, r * 0.4, 0, 0, r * 2.1, [
-      [0, "rgba(255,214,90,.34)"],
-      [1, "rgba(255,214,90,0)"]
-    ]);
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.fillStyle = halo;
-    ctx.beginPath();
-    ctx.arc(0, 0, r * 2.1, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-    drawGroundShadow(cx, c.y + r + 5, r * 0.85, 2.6, 0.14);
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.scale(squashX, 1);
+  var coinFaceSpriteCache = new Map();
+  function drawCoinFace(r) {
     ctx.beginPath();
     ctx.arc(0, 0, r, 0, Math.PI * 2);
     ctx.fillStyle = "#8a5a00";
     ctx.fill();
-    const rim = cachedRadial("coin.rim", -r * 0.35, -r * 0.42, r * 0.1, 0, 0, r, [
-      [0, "#fff8c4"],
-      [0.48, "#ffd23f"],
-      [1, "#c98700"]
-    ]);
+    const rim = ctx.createRadialGradient(-r * 0.35, -r * 0.42, r * 0.1, 0, 0, r);
+    rim.addColorStop(0, "#fff8c4");
+    rim.addColorStop(0.48, "#ffd23f");
+    rim.addColorStop(1, "#c98700");
     ctx.beginPath();
     ctx.arc(0, 0, r * 0.92, 0, Math.PI * 2);
     ctx.fillStyle = rim;
@@ -741,6 +902,61 @@
       ctx.lineTo(Math.cos(a) * r * 0.4, Math.sin(a) * r * 0.4);
       ctx.stroke();
     }
+  }
+  function coinFaceSprite(r) {
+    const spriteR = Math.round(r * 4) / 4;
+    const key = `${spriteR}:${RENDER_SCALE}`;
+    let sprite = coinFaceSpriteCache.get(key);
+    if (sprite) {
+      coinFaceSpriteCache.delete(key);
+      coinFaceSpriteCache.set(key, sprite);
+      return sprite;
+    }
+    const cv = document.createElement("canvas");
+    cv.width = Math.ceil(spriteR * 2 * RENDER_SCALE);
+    cv.height = Math.ceil(spriteR * 2 * RENDER_SCALE);
+    const c = cv.getContext("2d");
+    if (!c) return null;
+    const oldCtx = ctx;
+    ctx = c;
+    c.scale(RENDER_SCALE, RENDER_SCALE);
+    c.translate(spriteR, spriteR);
+    try {
+      drawCoinFace(spriteR);
+    } finally {
+      ctx = oldCtx;
+    }
+    sprite = { canvas: cv };
+    coinFaceSpriteCache.set(key, sprite);
+    if (coinFaceSpriteCache.size > 8) coinFaceSpriteCache.delete(coinFaceSpriteCache.keys().next().value);
+    return sprite;
+  }
+  function drawCoin(c) {
+    const r = c.r || 9;
+    if (c.y + r * 2.1 < -10 || c.y - r - 10 > WORLD_H + 10) return;
+    const t = frameNow();
+    const spin = Math.cos(t * 2.2 + (c.phase || c.x * 0.05));
+    const squashX = Math.max(0.12, Math.abs(spin));
+    const cx = c.x;
+    const cy = c.y + Math.sin(t * 2.6 + (c.phase || 0)) * 1.2;
+    const halo = cachedRadial("coin.halo", 0, 0, r * 0.4, 0, 0, r * 2.1, [
+      [0, "rgba(255,214,90,.34)"],
+      [1, "rgba(255,214,90,0)"]
+    ]);
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 2.1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    drawGroundShadow(cx, c.y + r + 5, r * 0.85, 2.6, 0.14);
+    const face = coinFaceSprite(r);
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(squashX, 1);
+    if (face) ctx.drawImage(face.canvas, -r, -r, r * 2, r * 2);
+    else drawCoinFace(r);
     ctx.restore();
     if (squashX > 0.85) {
       const sparkle = (squashX - 0.85) / 0.15;

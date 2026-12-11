@@ -4115,6 +4115,10 @@
     ctx.restore();
   }
   function drawWorld() {
+    if (duelIsActive()) {
+      duelDraw(ctx);
+      return;
+    }
     verticalPlatforms.forEach(drawVerticalPlatform);
     fallingPlatforms.forEach(drawPlatform);
     platforms.forEach(drawPlatform);
@@ -4186,10 +4190,31 @@
       drawRafHandle = requestAnimationFrame(draw);
     }
   }
+  var duelRenderScaleLimit = 4;
+  var duelSlowFrames = 0;
   function draw(timestamp) {
     drawRafHandle = null;
     if (document.hidden) return;
     const frameWorkStartedAt = fpsDebugEnabled ? performance.now() : 0;
+    const inDuel = duelIsActive();
+    let scaleLimit = duelRenderScaleLimit;
+    if (!inDuel) {
+      duelSlowFrames = 0;
+      scaleLimit = 4;
+    } else if (currentState === STATE.PLAYING && RENDER_SCALE > 1 && lastFrameTime) {
+      const interval = timestamp - lastFrameTime;
+      if (interval >= 45) duelSlowFrames += RENDER_SCALE > 2 ? 2 : 1;
+      else if (interval >= 25 && RENDER_SCALE > 2) duelSlowFrames++;
+      else duelSlowFrames = Math.max(0, duelSlowFrames - 1);
+      if (RENDER_SCALE > 2 && duelSlowFrames >= 4) scaleLimit = 2;
+      else if (RENDER_SCALE === 2 && duelSlowFrames >= 8) scaleLimit = 1;
+    }
+    // Сначала 800×1200. До 400×600 снижаем только при продолжающихся просадках.
+    if (scaleLimit !== duelRenderScaleLimit) {
+      duelRenderScaleLimit = scaleLimit;
+      duelSlowFrames = 0;
+      applyRenderScale();
+    }
     const frameMs = lastRealTs ? Math.max(0, Math.min(timestamp - lastRealTs, MAX_FRAME_MS)) : SIM_STEP_MS;
     lastRealTs = timestamp;
     const dt = lastFrameTime ? Math.min((timestamp - lastFrameTime) / (1e3 / 60), 2) : 1;
@@ -4200,8 +4225,11 @@
       updateMenu(dt);
       drawMenu();
     } else {
-      drawBackground();
-      if (!duelIsActive() && (currentState === STATE.PLAYING || currentState === STATE.PAUSE)) {
+      const inDuel = duelIsActive();
+      const cameraMoves = currentState !== STATE.PAUSE && (screenShake.x !== 0 || screenShake.y !== 0);
+      // Арена закрывает фон забега. При тряске фон остаётся виден по краям.
+      if (!inDuel || cameraMoves) drawBackground();
+      if (!inDuel && (currentState === STATE.PLAYING || currentState === STATE.PAUSE)) {
         const vg = ctx.createRadialGradient(200, 300, 160, 200, 300, 420);
         vg.addColorStop(0, "rgba(15,61,92,0)");
         vg.addColorStop(0.72, "rgba(15,61,92,.04)");
@@ -4209,9 +4237,11 @@
         ctx.fillStyle = vg;
         ctx.fillRect(0, 0, WORLD_W, WORLD_H);
       }
-      drawSnow(dt);
-      if (eventActive("blizzard")) drawBlizzard();
-      drawWindStreaks();
+      drawSnow(dt, !inDuel || cameraMoves);
+      if (!inDuel || cameraMoves) {
+        if (eventActive("blizzard")) drawBlizzard();
+        drawWindStreaks();
+      }
       ctx.save();
       if (currentState !== STATE.PAUSE) ctx.translate(screenShake.x, screenShake.y);
       drawWorld();

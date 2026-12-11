@@ -22,17 +22,33 @@
       c.stroke();
     }
   }
+  var duelBulletShadow = null;
+  function duelBulletShadowSprite() {
+    if (duelBulletShadow) return duelBulletShadow;
+    const sprite = document.createElement("canvas");
+    sprite.width = sprite.height = 32;
+    const c = sprite.getContext("2d");
+    const shade = c.createRadialGradient(16, 16, 0, 16, 16, 16);
+    shade.addColorStop(0, "rgba(6,30,48,.45)");
+    shade.addColorStop(0.55, "rgba(6,30,48,.30)");
+    shade.addColorStop(1, "rgba(6,30,48,0)");
+    c.fillStyle = shade;
+    c.fillRect(0, 0, 32, 32);
+    duelBulletShadow = sprite;
+    return sprite;
+  }
   function duelDrawBullets(c) {
+    const shadow = duelBulletShadowSprite();
     c.save();
-    c.shadowColor = "rgba(6,30,48,.45)";
-    c.shadowBlur = 3;
-    c.shadowOffsetY = 1;
     for (const b of duelState.bullets) {
       if (b.delay > 0) continue;
       const kind = b.kind || "shard";
       const ang = Math.atan2(b.vy, b.vx);
       c.save();
       c.translate(b.x, b.y);
+      // Одна готовая тень под снарядом вместо размытия каждого слоя.
+      const shadowRadius = b.own ? 9 : b.r + 4;
+      c.drawImage(shadow, -shadowRadius, 1 - shadowRadius, shadowRadius * 2, shadowRadius * 2);
       if (b.own) {
         c.rotate(ang + Math.PI / 2);
         c.globalCompositeOperation = "lighter";
@@ -391,7 +407,7 @@
     }
     c.globalAlpha = 1;
   }
-  function duelDrawHud(c) {
+  function duelPaintHudPanel(c) {
     const x = 14;
     const y = 12;
     const w = DUEL_W - 28;
@@ -466,18 +482,49 @@
     const segments = 20;
     c.strokeStyle = "rgba(18,58,92,.18)";
     c.lineWidth = 1;
+    c.beginPath();
     for (let i = 1; i < segments; i++) {
       const sx = barX + barW * (i / segments);
-      c.beginPath();
       c.moveTo(sx, barY + 1);
       c.lineTo(sx, barY + barH - 1);
-      c.stroke();
     }
+    c.stroke();
     c.restore();
     duelRoundRect(c, barX, barY, barW, barH, 4.5);
     c.strokeStyle = "rgba(18,58,92,.18)";
     c.lineWidth = 1;
     c.stroke();
+    const pz = DUEL_PAUSE_ZONE;
+    duelRoundRect(c, pz.x, pz.y, pz.w, pz.h, 7);
+    c.fillStyle = "rgba(21,85,118,.08)";
+    c.fill();
+    c.strokeStyle = "rgba(18,58,92,.18)";
+    c.lineWidth = 1;
+    c.stroke();
+    c.fillStyle = "rgba(18,58,92,.78)";
+    c.fillRect(pz.x + pz.w / 2 - 3.2, pz.y + 8, 2.2, 8);
+    c.fillRect(pz.x + pz.w / 2 + 1, pz.y + 8, 2.2, 8);
+    c.restore();
+  }
+  var duelHudPanel = null;
+  var duelHudPanelKey = "";
+  function duelDrawHud(c) {
+    const panelHeight = 88;
+    const key = `${RENDER_SCALE}/${duelState.index}/${duelState.level}/${duelState.bhp}/${duelState.bmax}`;
+    if (!duelHudPanel) duelHudPanel = document.createElement("canvas");
+    if (key !== duelHudPanelKey) {
+      const width = DUEL_W * RENDER_SCALE;
+      const height = panelHeight * RENDER_SCALE;
+      if (duelHudPanel.width !== width) duelHudPanel.width = width;
+      if (duelHudPanel.height !== height) duelHudPanel.height = height;
+      const panelContext = duelHudPanel.getContext("2d");
+      panelContext.setTransform(RENDER_SCALE, 0, 0, RENDER_SCALE, 0, 0);
+      panelContext.clearRect(0, 0, DUEL_W, panelHeight);
+      duelPaintHudPanel(panelContext);
+      duelHudPanelKey = key;
+    }
+    c.drawImage(duelHudPanel, 0, 0, DUEL_W, panelHeight);
+    c.save();
     const bottom = DUEL_H - 26;
     const shownHearts = Math.min(duelState.lives, 5);
     for (let i = 0; i < shownHearts; i++) {
@@ -531,17 +578,6 @@
       duelText(c, hint, DUEL_W / 2, DUEL_H - 46, 7.4, "rgba(18,58,92,.68)", "center", 0.9, "normal");
       c.globalAlpha = 1;
     }
-    // Пауза доступна и в дуэли: HUD забега здесь скрыт, поэтому кнопка своя.
-    const pz = DUEL_PAUSE_ZONE;
-    duelRoundRect(c, pz.x, pz.y, pz.w, pz.h, 7);
-    c.fillStyle = "rgba(21,85,118,.08)";
-    c.fill();
-    c.strokeStyle = "rgba(18,58,92,.18)";
-    c.lineWidth = 1;
-    c.stroke();
-    c.fillStyle = "rgba(18,58,92,.78)";
-    c.fillRect(pz.x + pz.w / 2 - 3.2, pz.y + 8, 2.2, 8);
-    c.fillRect(pz.x + pz.w / 2 + 1, pz.y + 8, 2.2, 8);
     c.restore();
   }
   function duelDrawBanner(c) {
