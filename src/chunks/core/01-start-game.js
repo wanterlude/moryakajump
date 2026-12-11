@@ -344,10 +344,6 @@
     ctx.font = `${weight} ${size}px ${FONT_STACK}`;
   }
   var charWidthCache = /* @__PURE__ */ new Map();
-  var trackedWidthCache = /* @__PURE__ */ new Map();
-  var trackedWidthKeyFont = "";
-  var trackedWidthKeyTracking = NaN;
-  var trackedWidthKeyPrefix = "";
   function fitTextSize(text, maxWidth, tracking = 0, maxSize = 6.5, minSize = 4.4) {
     for (let size = maxSize; size > minSize; size -= 0.3) {
       setFont(size, "bold");
@@ -367,45 +363,20 @@
     return w;
   }
   function trackedWidth(text, tracking = 0) {
-    const font = ctx.font;
-    if (font !== trackedWidthKeyFont || tracking !== trackedWidthKeyTracking) {
-      trackedWidthKeyFont = font;
-      trackedWidthKeyTracking = tracking;
-      trackedWidthKeyPrefix = font + "\0" + tracking + "\0";
-    }
-    const key = trackedWidthKeyPrefix + text;
-    const cached = trackedWidthCache.get(key);
-    if (cached !== void 0) return cached;
+    const chars = [...text];
     let sum = 0;
-    let count = 0;
-    for (const ch of text) {
-      sum += charWidth(ch);
-      count++;
-    }
-    const width = sum + tracking * Math.max(0, count - 1);
-    if (trackedWidthCache.size >= 512) trackedWidthCache.delete(trackedWidthCache.keys().next().value);
-    trackedWidthCache.set(key, width);
-    return width;
+    for (const ch of chars) sum += charWidth(ch);
+    return sum + tracking * Math.max(0, chars.length - 1);
   }
-  var TRACKED_TEXT_NATIVE_SPACING = typeof ctx.letterSpacing === "string" && typeof ctx.fontKerning === "string";
   function trackedText(text, x, y, tracking = 0, align = "center") {
+    const chars = [...text];
     const total = trackedWidth(text, tracking);
     let cursor = align === "center" ? x - total / 2 : align === "right" ? x - total : x;
     const prevAlign = ctx.textAlign;
     ctx.textAlign = "left";
-    if (TRACKED_TEXT_NATIVE_SPACING) {
-      const prevSpacing = ctx.letterSpacing;
-      const prevKerning = ctx.fontKerning;
-      ctx.letterSpacing = `${tracking}px`;
-      ctx.fontKerning = "none";
-      ctx.fillText(text, cursor, y);
-      ctx.letterSpacing = prevSpacing;
-      ctx.fontKerning = prevKerning;
-    } else {
-      for (const ch of text) {
-        ctx.fillText(ch, cursor, y);
-        cursor += charWidth(ch) + tracking;
-      }
+    for (const ch of chars) {
+      ctx.fillText(ch, cursor, y);
+      cursor += charWidth(ch) + tracking;
     }
     ctx.textAlign = prevAlign;
     return total;
