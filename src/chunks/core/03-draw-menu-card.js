@@ -268,48 +268,15 @@
     drawMenuToast();
     if (bossTrainOpen) drawBossTrain();
   }
-  var groundShadowSpriteCache = new Map();
   function drawGroundShadow(cx, y, rx, ry, alpha = 0.18) {
-    const size = 128;
-    const aspect = ry / rx;
-    const spriteHeight = Math.max(1, Math.round(size * aspect));
-    const key = `${Math.round(aspect * 10000)}:${RENDER_SCALE}`;
-    let sprite = groundShadowSpriteCache.get(key);
-    if (!sprite) {
-      const cv = document.createElement("canvas");
-      cv.width = size * RENDER_SCALE;
-      cv.height = spriteHeight * RENDER_SCALE;
-      const c = cv.getContext("2d");
-      if (!c) {
-        const g = ctx.createRadialGradient(cx, y, 0, cx, y, rx);
-        g.addColorStop(0, `rgba(46,92,124,${alpha})`);
-        g.addColorStop(1, "rgba(46,92,124,0)");
-        ctx.save();
-        ctx.fillStyle = g;
-        ctx.beginPath();
-        ctx.ellipse(cx, y, rx, ry, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-        return;
-      }
-      c.scale(RENDER_SCALE, RENDER_SCALE);
-      const centerY = spriteHeight / 2;
-      const g = c.createRadialGradient(size / 2, centerY, 0, size / 2, centerY, size / 2);
-      g.addColorStop(0, "rgba(46,92,124,1)");
-      g.addColorStop(1, "rgba(46,92,124,0)");
-      c.fillStyle = g;
-      c.beginPath();
-      c.ellipse(size / 2, centerY, size / 2, centerY, 0, 0, Math.PI * 2);
-      c.fill();
-      sprite = cv;
-      groundShadowSpriteCache.set(key, sprite);
-      if (groundShadowSpriteCache.size > 24) {
-        groundShadowSpriteCache.delete(groundShadowSpriteCache.keys().next().value);
-      }
-    }
+    const g = ctx.createRadialGradient(cx, y, 0, cx, y, rx);
+    g.addColorStop(0, `rgba(46,92,124,${alpha})`);
+    g.addColorStop(1, "rgba(46,92,124,0)");
     ctx.save();
-    ctx.globalAlpha *= alpha;
-    ctx.drawImage(sprite, cx - rx, y - ry, rx * 2, ry * 2);
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.ellipse(cx, y, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
   }
   function snowCap(x, y, w, height, fillTop = "#ffffff", fillBottom = "#dceffa") {
@@ -598,9 +565,6 @@
    * константой.
    */
   var platformMagnetLayoutCache = new Map();
-  var platformMagnetGlowCache = new Map();
-  var platformMagnetPoleSprite = null;
-  var platformMagnetPoleScale = 0;
   function platformMagnetLayout(w, h) {
     let byHeight = platformMagnetLayoutCache.get(w);
     if (!byHeight) platformMagnetLayoutCache.set(w, byHeight = new Map());
@@ -610,60 +574,6 @@
       byHeight.set(h, layout);
     }
     return layout;
-  }
-  function platformMagnetGlow(w, h) {
-    const key = `${w}:${h}:${RENDER_SCALE}`;
-    let sprite = platformMagnetGlowCache.get(key);
-    if (sprite) {
-      platformMagnetGlowCache.delete(key);
-      platformMagnetGlowCache.set(key, sprite);
-      return sprite;
-    }
-    const rx = w * 0.62;
-    const ry = h * 3.1;
-    const cv = document.createElement("canvas");
-    cv.width = Math.ceil(rx * 2 * RENDER_SCALE);
-    cv.height = Math.ceil(ry * 2 * RENDER_SCALE);
-    const c = cv.getContext("2d");
-    if (!c) return null;
-    c.scale(RENDER_SCALE, RENDER_SCALE);
-    const cx = cv.width / RENDER_SCALE / 2;
-    const cy = cv.height / RENDER_SCALE / 2;
-    const field = c.createRadialGradient(cx, cy, 1, cx, cy, rx);
-    field.addColorStop(0, "rgba(122,226,255,.26)");
-    field.addColorStop(0.55, "rgba(122,226,255,.09)");
-    field.addColorStop(1, "rgba(122,226,255,0)");
-    c.fillStyle = field;
-    c.beginPath();
-    c.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
-    c.fill();
-    sprite = { canvas: cv, x: cx, y: cy };
-    platformMagnetGlowCache.set(key, sprite);
-    if (platformMagnetGlowCache.size > 24) {
-      platformMagnetGlowCache.delete(platformMagnetGlowCache.keys().next().value);
-    }
-    return sprite;
-  }
-  function platformMagnetPole() {
-    if (!platformMagnetPoleSprite || platformMagnetPoleScale !== RENDER_SCALE) {
-      const cv = document.createElement("canvas");
-      const size = 18;
-      cv.width = size * RENDER_SCALE;
-      cv.height = size * RENDER_SCALE;
-      const c = cv.getContext("2d");
-      if (!c) return null;
-      c.scale(RENDER_SCALE, RENDER_SCALE);
-      const gradient = c.createRadialGradient(9, 9, 0.5, 9, 9, 9);
-      gradient.addColorStop(0, "rgba(190,248,255,.85)");
-      gradient.addColorStop(1, "rgba(120,226,255,0)");
-      c.fillStyle = gradient;
-      c.beginPath();
-      c.arc(9, 9, 9, 0, Math.PI * 2);
-      c.fill();
-      platformMagnetPoleSprite = cv;
-      platformMagnetPoleScale = RENDER_SCALE;
-    }
-    return platformMagnetPoleSprite;
   }
   function drawPlatformMagnet(p) {
     const now = frameNow();
@@ -675,20 +585,14 @@
     const cy = p.y + layout.glow.y;
     ctx.save();
 
-    // Свечение не меняется между кадрами, поэтому рисуем его из кешированного спрайта.
-    const glow = platformMagnetGlow(w, p.h);
-    if (glow) {
-      ctx.drawImage(glow.canvas, cx - glow.x, cy - glow.y);
-    } else {
-      const field = ctx.createRadialGradient(cx, cy, 1, cx, cy, layout.glow.rx);
-      field.addColorStop(0, "rgba(122,226,255,.26)");
-      field.addColorStop(0.55, "rgba(122,226,255,.09)");
-      field.addColorStop(1, "rgba(122,226,255,0)");
-      ctx.fillStyle = field;
-      ctx.beginPath();
-      ctx.ellipse(cx, cy, layout.glow.rx, layout.glow.ry, 0, 0, Math.PI * 2);
-      ctx.fill();
-    }
+    const field = ctx.createRadialGradient(cx, cy, 1, cx, cy, layout.glow.rx);
+    field.addColorStop(0, "rgba(122,226,255,.26)");
+    field.addColorStop(0.55, "rgba(122,226,255,.09)");
+    field.addColorStop(1, "rgba(122,226,255,0)");
+    ctx.fillStyle = field;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, layout.glow.rx, layout.glow.ry, 0, 0, Math.PI * 2);
+    ctx.fill();
 
     // Кольца уходят вверх и гаснут.
     for (const ring of layout.rings) {
@@ -705,25 +609,17 @@
     ctx.globalAlpha = 1;
 
     // Полюса на самых концах.
-    const poleSprite = platformMagnetPole();
     for (const pole of layout.poles) {
       const pulse = polePulse(now, pole.side);
       const poleX = p.x + pole.x;
       const poleY = p.y + pole.y;
-      if (poleSprite) {
-        ctx.save();
-        ctx.globalAlpha *= pulse;
-        ctx.drawImage(poleSprite, poleX - 9, poleY - 9);
-        ctx.restore();
-      } else {
-        const gradient = ctx.createRadialGradient(poleX, poleY, 0.5, poleX, poleY, 9);
-        gradient.addColorStop(0, "rgba(190,248,255," + (0.85 * pulse).toFixed(2) + ")");
-        gradient.addColorStop(1, "rgba(120,226,255,0)");
-        ctx.fillStyle = gradient;
-        ctx.beginPath();
-        ctx.arc(poleX, poleY, 9, 0, Math.PI * 2);
-        ctx.fill();
-      }
+      const gradient = ctx.createRadialGradient(poleX, poleY, 0.5, poleX, poleY, 9);
+      gradient.addColorStop(0, "rgba(190,248,255," + (0.85 * pulse).toFixed(2) + ")");
+      gradient.addColorStop(1, "rgba(120,226,255,0)");
+      ctx.fillStyle = gradient;
+      ctx.beginPath();
+      ctx.arc(poleX, poleY, 9, 0, Math.PI * 2);
+      ctx.fill();
       ctx.save();
       ctx.globalAlpha *= 0.7 + 0.3 * pulse;
       ctx.fillStyle = "rgba(232,254,255,1)";
@@ -758,29 +654,6 @@
 
   // Пружинка-подбор: сердечник на поле платформы. Тела и штриховки нет —
   // поле рисует сама платформа, см. drawPlatformMagnet.
-  var springCoreSprite = null;
-  var springCoreSpriteScale = 0;
-  function getSpringCoreSprite() {
-    if (!springCoreSprite || springCoreSpriteScale !== RENDER_SCALE) {
-      const cv = document.createElement("canvas");
-      cv.width = 16 * RENDER_SCALE;
-      cv.height = 16 * RENDER_SCALE;
-      const c = cv.getContext("2d");
-      if (!c) return null;
-      c.scale(RENDER_SCALE, RENDER_SCALE);
-      const core = c.createRadialGradient(8, 8, 0.5, 8, 8, 8);
-      core.addColorStop(0, "rgba(236,254,255,.98)");
-      core.addColorStop(0.45, "rgba(140,232,255,.75)");
-      core.addColorStop(1, "rgba(120,226,255,0)");
-      c.fillStyle = core;
-      c.beginPath();
-      c.arc(8, 8, 8, 0, Math.PI * 2);
-      c.fill();
-      springCoreSprite = cv;
-      springCoreSpriteScale = RENDER_SCALE;
-    }
-    return springCoreSprite;
-  }
   function drawSpring(s) {
     if (s.y > WORLD_H + 8 || s.y + 24 < -8) return;
     const w = 20;
@@ -791,19 +664,14 @@
     ctx.save();
 
     // Мягкое ядро.
-    const core = getSpringCoreSprite();
-    if (core) {
-      ctx.drawImage(core, cx - 8, cy - 8);
-    } else {
-      const gradient = ctx.createRadialGradient(cx, cy, 0.5, cx, cy, 8);
-      gradient.addColorStop(0, "rgba(236,254,255,.98)");
-      gradient.addColorStop(0.45, "rgba(140,232,255,.75)");
-      gradient.addColorStop(1, "rgba(120,226,255,0)");
-      ctx.fillStyle = gradient;
-      ctx.beginPath();
-      ctx.arc(cx, cy, 8, 0, Math.PI * 2);
-      ctx.fill();
-    }
+    const gradient = ctx.createRadialGradient(cx, cy, 0.5, cx, cy, 8);
+    gradient.addColorStop(0, "rgba(236,254,255,.98)");
+    gradient.addColorStop(0.45, "rgba(140,232,255,.75)");
+    gradient.addColorStop(1, "rgba(120,226,255,0)");
+    ctx.fillStyle = gradient;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 8, 0, Math.PI * 2);
+    ctx.fill();
 
     // Два витка катушки, без насечек.
     const pulse = 0.5 + 0.5 * Math.sin(now * 3);
