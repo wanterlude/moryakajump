@@ -129,16 +129,16 @@
   var duelAuroraLayer = null;
   var duelAuroraTick = -1;
   function duelDrawAurora(c, frame) {
-    // Мягкое свечение можно рисовать в половинном разрешении и обновлять через кадр.
+    // Сохраняем исходную чёткость сияния и обновляем кэш через кадр.
     const tick = Math.floor(frame / 2);
     if (!duelAuroraLayer) {
       duelAuroraLayer = document.createElement("canvas");
-      duelAuroraLayer.width = DUEL_W / 2;
-      duelAuroraLayer.height = 160;
+      duelAuroraLayer.width = DUEL_W * RENDER_SCALE;
+      duelAuroraLayer.height = 320 * RENDER_SCALE;
     }
     if (tick !== duelAuroraTick) {
       const layer = duelAuroraLayer.getContext("2d");
-      layer.setTransform(0.5, 0, 0, 0.5, 0, 0);
+      layer.setTransform(RENDER_SCALE, 0, 0, RENDER_SCALE, 0, 0);
       layer.clearRect(0, 0, DUEL_W, 320);
       duelAuroraCloud(layer, tick * 2, 0, "#6ff0c4", "#9de8ff", 1.25);
       duelAuroraCloud(layer, tick * 2, 42, "#9d9bff", "#b6eaff", 0.85);

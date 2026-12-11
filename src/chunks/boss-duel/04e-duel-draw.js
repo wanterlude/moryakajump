@@ -22,33 +22,17 @@
       c.stroke();
     }
   }
-  var duelBulletShadow = null;
-  function duelBulletShadowSprite() {
-    if (duelBulletShadow) return duelBulletShadow;
-    const sprite = document.createElement("canvas");
-    sprite.width = sprite.height = 32;
-    const c = sprite.getContext("2d");
-    const shade = c.createRadialGradient(16, 16, 0, 16, 16, 16);
-    shade.addColorStop(0, "rgba(6,30,48,.45)");
-    shade.addColorStop(0.55, "rgba(6,30,48,.30)");
-    shade.addColorStop(1, "rgba(6,30,48,0)");
-    c.fillStyle = shade;
-    c.fillRect(0, 0, 32, 32);
-    duelBulletShadow = sprite;
-    return sprite;
-  }
   function duelDrawBullets(c) {
-    const shadow = duelBulletShadowSprite();
     c.save();
+    c.shadowColor = "rgba(6,30,48,.45)";
+    c.shadowBlur = 3;
+    c.shadowOffsetY = 1;
     for (const b of duelState.bullets) {
       if (b.delay > 0) continue;
       const kind = b.kind || "shard";
       const ang = Math.atan2(b.vy, b.vx);
       c.save();
       c.translate(b.x, b.y);
-      // Одна готовая тень под снарядом вместо размытия каждого слоя.
-      const shadowRadius = b.own ? 9 : b.r + 4;
-      c.drawImage(shadow, -shadowRadius, 1 - shadowRadius, shadowRadius * 2, shadowRadius * 2);
       if (b.own) {
         c.rotate(ang + Math.PI / 2);
         c.globalCompositeOperation = "lighter";

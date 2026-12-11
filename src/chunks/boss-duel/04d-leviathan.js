@@ -476,34 +476,6 @@
     }
     c.restore();
   }
-  var duelLeviathanSegment = null;
-  function duelLeviathanSegmentSprite() {
-    if (duelLeviathanSegment) return duelLeviathanSegment;
-    const sprite = document.createElement("canvas");
-    sprite.width = 68;
-    sprite.height = 100;
-    const c = sprite.getContext("2d");
-    c.scale(2, 2);
-    c.translate(17, 25);
-    const grad = c.createLinearGradient(-16, 0, 16, 0);
-    grad.addColorStop(0, "#e6fbff");
-    grad.addColorStop(0.26, "#a5daec");
-    grad.addColorStop(0.62, "#66b1cf");
-    grad.addColorStop(1, "#2e789e");
-    c.fillStyle = grad;
-    c.strokeStyle = "rgba(10,44,68,0.5)";
-    c.lineWidth = 1.2;
-    c.beginPath();
-    c.ellipse(0, 0, 16, 24, 0, 0, Math.PI * 2);
-    c.fill();
-    c.stroke();
-    c.strokeStyle = "rgba(255,255,255,0.72)";
-    c.beginPath();
-    c.ellipse(0, -4.8, 8.32, 17.28, 0, Math.PI * 0.1, Math.PI * 0.9);
-    c.stroke();
-    duelLeviathanSegment = sprite;
-    return sprite;
-  }
   function duelLeviathanBody(c) {
     const t = duelState.frame;
     const tension = duelTelegraphTension();
@@ -548,7 +520,6 @@
       ptsC[i][1] += Math.cos(ph) * (1.2 + k * 2.6) + sway * k;
     }
     const path = duelSmoothPath(ptsC, 4);
-    const segment = duelLeviathanSegmentSprite();
     const segs = [];
     for (let i = 0; i < path.length - 1; i++) {
       const a = path[i];
@@ -566,8 +537,25 @@
       c.translate(q.x, q.y);
       c.rotate(q.ang + Math.PI / 2);
       c.globalAlpha = fade;
-      const scale = q.w / 32;
-      c.drawImage(segment, -17 * scale, -25 * scale, 34 * scale, 50 * scale);
+      const len = q.w * 1.5;
+      const bgrad = c.createLinearGradient(-q.w / 2, 0, q.w / 2, 0);
+      bgrad.addColorStop(0, "#e6fbff");
+      bgrad.addColorStop(0.26, "#a5daec");
+      bgrad.addColorStop(0.62, "#66b1cf");
+      bgrad.addColorStop(1, "#2e789e");
+      c.fillStyle = bgrad;
+      c.beginPath();
+      c.ellipse(0, 0, q.w / 2, len / 2, 0, 0, Math.PI * 2);
+      c.fill();
+      c.strokeStyle = "rgba(10,44,68,0.5)";
+      c.lineWidth = 1.2;
+      c.stroke();
+      // Верхняя световая кромка сегмента.
+      c.strokeStyle = "rgba(255,255,255,0.72)";
+      c.lineWidth = 1.2;
+      c.beginPath();
+      c.ellipse(0, -len * 0.1, q.w * 0.26, len * 0.36, 0, Math.PI * 0.1, Math.PI * 0.9);
+      c.stroke();
       // Шипы-пластины по спине.
       if (s % 3 === 1 && q.y < wl) {
         const sp = q.w * 0.52;

@@ -144,7 +144,6 @@
     return out;
   }
   function duelStart(index, lives2, px) {
-    duelBulletShadowSprite();
     duelState.active = true;
     duelState.frame = 0;
     duelState.px = duelClamp(px - DUEL_PLAYER_HALF, 0, DUEL_W - DUEL_PLAYER_HALF * 2);

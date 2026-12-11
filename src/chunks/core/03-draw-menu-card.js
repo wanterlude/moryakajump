@@ -268,14 +268,17 @@
     drawMenuToast();
     if (bossTrainOpen) drawBossTrain();
   }
-  var groundShadowSprite = null;
-  var groundShadowSpriteScale = 0;
+  var groundShadowSpriteCache = new Map();
   function drawGroundShadow(cx, y, rx, ry, alpha = 0.18) {
-    if (!groundShadowSprite || groundShadowSpriteScale !== RENDER_SCALE) {
-      const size = 128;
+    const size = 128;
+    const aspect = ry / rx;
+    const spriteHeight = Math.max(1, Math.round(size * aspect));
+    const key = `${Math.round(aspect * 10000)}:${RENDER_SCALE}`;
+    let sprite = groundShadowSpriteCache.get(key);
+    if (!sprite) {
       const cv = document.createElement("canvas");
       cv.width = size * RENDER_SCALE;
-      cv.height = 32 * RENDER_SCALE;
+      cv.height = spriteHeight * RENDER_SCALE;
       const c = cv.getContext("2d");
       if (!c) {
         const g = ctx.createRadialGradient(cx, y, 0, cx, y, rx);
@@ -290,19 +293,23 @@
         return;
       }
       c.scale(RENDER_SCALE, RENDER_SCALE);
-      const g = c.createRadialGradient(size / 2, 16, 0, size / 2, 16, size / 2);
+      const centerY = spriteHeight / 2;
+      const g = c.createRadialGradient(size / 2, centerY, 0, size / 2, centerY, size / 2);
       g.addColorStop(0, "rgba(46,92,124,1)");
       g.addColorStop(1, "rgba(46,92,124,0)");
       c.fillStyle = g;
       c.beginPath();
-      c.ellipse(size / 2, 16, size / 2, 16, 0, 0, Math.PI * 2);
+      c.ellipse(size / 2, centerY, size / 2, centerY, 0, 0, Math.PI * 2);
       c.fill();
-      groundShadowSprite = cv;
-      groundShadowSpriteScale = RENDER_SCALE;
+      sprite = cv;
+      groundShadowSpriteCache.set(key, sprite);
+      if (groundShadowSpriteCache.size > 24) {
+        groundShadowSpriteCache.delete(groundShadowSpriteCache.keys().next().value);
+      }
     }
     ctx.save();
     ctx.globalAlpha *= alpha;
-    ctx.drawImage(groundShadowSprite, cx - rx, y - ry, rx * 2, ry * 2);
+    ctx.drawImage(sprite, cx - rx, y - ry, rx * 2, ry * 2);
     ctx.restore();
   }
   function snowCap(x, y, w, height, fillTop = "#ffffff", fillBottom = "#dceffa") {
@@ -320,44 +327,9 @@
     ctx.fillStyle = g;
     ctx.fill();
   }
-  var snowPlatformSpriteCache = new Map();
-  function snowPlatformSprite(w, h) {
-    const spriteW = Math.round(w * 4) / 4;
-    const key = `${spriteW}:${h}:${RENDER_SCALE}`;
-    let sprite = snowPlatformSpriteCache.get(key);
-    if (sprite) {
-      snowPlatformSpriteCache.delete(key);
-      snowPlatformSpriteCache.set(key, sprite);
-      return sprite;
-    }
-    const cv = document.createElement("canvas");
-    cv.width = Math.ceil(spriteW * RENDER_SCALE);
-    cv.height = Math.ceil(h * RENDER_SCALE);
-    const c = cv.getContext("2d");
-    if (!c) return null;
-    const oldCtx = ctx;
-    ctx = c;
-    c.scale(RENDER_SCALE, RENDER_SCALE);
-    try {
-      drawSnowPlatformBody({ x: 0, y: 0, w: spriteW, h });
-    } finally {
-      ctx = oldCtx;
-    }
-    sprite = { canvas: cv, width: spriteW, height: h };
-    snowPlatformSpriteCache.set(key, sprite);
-    if (snowPlatformSpriteCache.size > 48) {
-      snowPlatformSpriteCache.delete(snowPlatformSpriteCache.keys().next().value);
-    }
-    return sprite;
-  }
   function drawSnowPlatform(p) {
     const { x, y, w, h } = p;
     drawGroundShadow(x + w / 2, y + h + 5, w * 0.58, 5, 0.16);
-    const sprite = snowPlatformSprite(w, h);
-    if (sprite) {
-      ctx.drawImage(sprite.canvas, 0, 0, sprite.width * RENDER_SCALE, sprite.height * RENDER_SCALE, x, y, w, h);
-      return;
-    }
     drawSnowPlatformBody(p);
   }
   function drawSnowPlatformBody(p) {
