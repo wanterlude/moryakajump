@@ -36,7 +36,7 @@
       frame: 17, level: 1, bhp: hp, bmax: hp, lives: 5, shield: 0,
       flash: 0, invuln: 0, over: false, particles: [],
       telegraph: { kind: "shards", attack: "bolt", left: 30, total: 42, aimX: 200, cols: [200, 110, 298] },
-      bullets: [{ kind: "hail", x: 200, y: 240, vx: 0, vy: 1, r: DUEL_BOLT_HAIL_RADIUS }]
+      bullets: [{ kind: "hail", lightning: true, x: 200, y: 240, vx: 0, vy: 1, r: DUEL_BOLT_HAIL_RADIUS }]
     };
     try {
       duelDraw(c);

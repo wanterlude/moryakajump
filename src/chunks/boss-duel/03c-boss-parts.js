@@ -14,8 +14,7 @@
     const progress = duelClamp(1 - t.left / Math.max(1, t.total), 0, 1);
     const attackKind = t.attack || t.kind;
     if (attackKind === "bolt" && !t.boltPaintReady && progress >= 0.5) {
-      duelShardPaint(c, DUEL_BOLT_HAIL_RADIUS * 1.7);
-      duelGlowSprite("#9fe8ff");
+      duelBoltSprites();
       t.boltPaintReady = true;
     }
     const accent = DUEL_ATTACK_COLORS[attackKind] || "#8ad8ff";

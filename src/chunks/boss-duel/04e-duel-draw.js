@@ -58,11 +58,65 @@
     }
     return paint;
   }
-  function duelDrawBullets(c) {
-    c.save();
+  function duelPaintShard(c, body, kind, radius) {
+    const len = kind === "hail" ? radius * 1.7 : radius * 1.95;
+    const wid = kind === "hail" ? radius * 0.66 : radius * 0.8;
+    c.globalCompositeOperation = "lighter";
+    c.globalAlpha = 0.5;
+    const paint = duelShardPaint(c, len);
+    c.fillStyle = paint.trail;
+    c.beginPath();
+    c.moveTo(-len * 2.6, 0);
+    c.lineTo(-len * 0.6, -wid * 1.1);
+    c.lineTo(-len * 0.6, wid * 1.1);
+    c.closePath();
+    c.fill();
+    c.globalAlpha = 0.7;
+    duelDrawGlow(c, 0, 0, radius * 2.6, "#9fe8ff");
+    c = body;
+    c.globalAlpha = 1;
+    c.globalCompositeOperation = "source-over";
+    duelShardShape(c, len, wid, paint.body, "rgba(255,255,255,0.85)");
+    c.strokeStyle = "rgba(78,150,188,0.55)";
+    c.lineWidth = 0.8;
+    c.beginPath();
+    c.moveTo(-len * 0.6, 0);
+    c.lineTo(len * 0.9, 0);
+    c.stroke();
+  }
+  function duelBulletShadow(c) {
     c.shadowColor = "rgba(6,30,48,.45)";
     c.shadowBlur = 3;
     c.shadowOffsetY = 1;
+  }
+  // Осколки «Молнии» летят строго вниз. След складывается с фоном,
+  // а корпус перекрывает его, поэтому сохраняем два отдельных слоя.
+  const duelBoltLayers = new Map();
+  function duelBoltSprites() {
+    const scale = RENDER_SCALE;
+    if (duelBoltLayers.has(scale)) return duelBoltLayers.get(scale);
+    const layer = () => {
+      const cv = document.createElement("canvas");
+      cv.width = 44 * scale;
+      cv.height = 54 * scale;
+      const c = cv.getContext("2d");
+      c.scale(scale, scale);
+      c.translate(22, 32);
+      c.rotate(Math.PI / 2);
+      duelBulletShadow(c);
+      return c;
+    };
+    const glow = layer();
+    const body = layer();
+    duelPaintShard(glow, body, "hail", DUEL_BOLT_HAIL_RADIUS);
+    const sprites = { glow: glow.canvas, body: body.canvas };
+    duelBoltLayers.set(scale, sprites);
+    return sprites;
+  }
+  function duelDrawBullets(c) {
+    c.save();
+    duelBulletShadow(c);
+    let boltSprites;
     for (const b of duelState.bullets) {
       if (b.delay > 0) continue;
       const kind = b.kind || "shard";
@@ -71,6 +125,17 @@
         const margin = b.r * 4.5 + 12;
         if (b.y < -margin || b.y > DUEL_H + margin ||
             b.x < -margin || b.x > DUEL_W + margin) continue;
+      }
+      if (b.lightning) {
+        if (!boltSprites) boltSprites = duelBoltSprites();
+        c.save();
+        c.shadowColor = "transparent";
+        c.globalCompositeOperation = "lighter";
+        c.drawImage(boltSprites.glow, b.x - 22, b.y - 32, 44, 54);
+        c.globalCompositeOperation = "source-over";
+        c.drawImage(boltSprites.body, b.x - 22, b.y - 32, 44, 54);
+        c.restore();
+        continue;
       }
       const ang = Math.atan2(b.vy, b.vx);
       c.save();
@@ -248,29 +313,7 @@
         continue;
       }
       c.rotate(ang);
-      const len = kind === "hail" ? b.r * 1.7 : b.r * 1.95;
-      const wid = kind === "hail" ? b.r * 0.66 : b.r * 0.8;
-      c.globalCompositeOperation = "lighter";
-      c.globalAlpha = 0.5;
-      const paint = duelShardPaint(c, len);
-      c.fillStyle = paint.trail;
-      c.beginPath();
-      c.moveTo(-len * 2.6, 0);
-      c.lineTo(-len * 0.6, -wid * 1.1);
-      c.lineTo(-len * 0.6, wid * 1.1);
-      c.closePath();
-      c.fill();
-      c.globalAlpha = 0.7;
-      duelDrawGlow(c, 0, 0, b.r * 2.6, "#9fe8ff");
-      c.globalAlpha = 1;
-      c.globalCompositeOperation = "source-over";
-      duelShardShape(c, len, wid, paint.body, "rgba(255,255,255,0.85)");
-      c.strokeStyle = "rgba(78,150,188,0.55)";
-      c.lineWidth = 0.8;
-      c.beginPath();
-      c.moveTo(-len * 0.6, 0);
-      c.lineTo(len * 0.9, 0);
-      c.stroke();
+      duelPaintShard(c, c, kind, b.r);
       c.restore();
     }
     c.restore();

@@ -399,7 +399,7 @@
         const x = duelClamp(cols[i], 24, DUEL_W - 24);
         for (let y = -12; y < DUEL_PLAYER_Y - 40; y += 30) {
           duelPushEnemy(x, y, 0, speed * 2.3, "hail", {
-            r: DUEL_BOLT_HAIL_RADIUS, delay: Math.max(0, (y + 12) * 0.02), spin: Math.PI, spinRate: 0.1
+            lightning: true, r: DUEL_BOLT_HAIL_RADIUS, delay: Math.max(0, (y + 12) * 0.02), spin: Math.PI, spinRate: 0.1
           });
         }
       }
