@@ -1,3 +1,11 @@
+  // Градиенты в локальных координатах следуют за трансформацией при заливке.
+  const duelBossPaints = new WeakMap();
+  function duelBossPaint(c, key, build) {
+    let paints = duelBossPaints.get(c);
+    if (!paints) duelBossPaints.set(c, paints = new Map());
+    if (!paints.has(key)) paints.set(key, build());
+    return paints.get(key);
+  }
   function duelDrawTelegraph(c) {
     const t = duelState.telegraph;
     if (!t) return;
@@ -5,6 +13,11 @@
     const pulse = 0.5 + 0.5 * Math.sin(frame / 3.4);
     const progress = duelClamp(1 - t.left / Math.max(1, t.total), 0, 1);
     const attackKind = t.attack || t.kind;
+    if (attackKind === "bolt" && !t.boltPaintReady && progress >= 0.5) {
+      duelShardPaint(c, DUEL_BOLT_HAIL_RADIUS * 1.7);
+      duelGlowSprite("#9fe8ff");
+      t.boltPaintReady = true;
+    }
     const accent = DUEL_ATTACK_COLORS[attackKind] || "#8ad8ff";
     const bx = duelState.bx;
     const by = duelState.by;
@@ -295,16 +308,25 @@
     if (!t) return 0;
     return duelClamp(1 - t.left / Math.max(1, t.total), 0, 1);
   }
+  // У каждого щупальца меняется только изгиб по X.
+  const duelTentacles = new Map();
   function duelTentacle(c, x0, y0, spread, len, width, sway, topColor, bottomColor, suckers) {
     const N = 12;
-    const pts = [];
-    for (let i = 0; i <= N; i++) {
-      const t = i / N;
-      const curl = t > 0.7 ? Math.pow((t - 0.7) / 0.3, 2) * len * 0.3 : 0;
-      const x = x0 + spread * (t * t * 30 + t * 12) + sway * t * t;
-      const y = y0 + len * t - curl;
-      pts.push({ x, y, w: Math.max(2.3, width * (1 - 0.78 * t)), t });
+    const key = [x0, y0, spread, len, width, topColor, bottomColor].join("/");
+    let pts = duelTentacles.get(key);
+    if (!pts) {
+      pts = [];
+      for (let i = 0; i <= N; i++) {
+        const t = i / N;
+        const curl = t > 0.7 ? Math.pow((t - 0.7) / 0.3, 2) * len * 0.3 : 0;
+        pts.push({
+          baseX: x0 + spread * (t * t * 30 + t * 12), x: 0, y: y0 + len * t - curl,
+          w: Math.max(2.3, width * (1 - 0.78 * t)), t, color: duelLerpColor(topColor, bottomColor, t)
+        });
+      }
+      duelTentacles.set(key, pts);
     }
+    for (const p of pts) p.x = p.baseX + sway * p.t * p.t;
     c.lineCap = "round";
     c.lineJoin = "round";
     // Тёмная подложка: держит силуэт щупальца на светлом фоне
@@ -321,7 +343,7 @@
     for (let i = 0; i < N; i++) {
       const p = pts[i];
       const q = pts[i + 1];
-      c.strokeStyle = duelLerpColor(topColor, bottomColor, i / N);
+      c.strokeStyle = p.color;
       c.lineWidth = (p.w + q.w) * 0.5;
       c.beginPath();
       c.moveTo(p.x, p.y);
@@ -430,15 +452,21 @@
     c.beginPath();
     c.ellipse(0, 0, 10.6, 11.8, 0, 0, Math.PI * 2);
     c.clip();
-    const sclera = c.createLinearGradient(0, -12, 0, 12);
-    sclera.addColorStop(0, "#ffffff");
-    sclera.addColorStop(1, "#cfeeff");
+    const sclera = duelBossPaint(c, "boss.sclera", () => {
+      const g = c.createLinearGradient(0, -12, 0, 12);
+      g.addColorStop(0, "#ffffff");
+      g.addColorStop(1, "#cfeeff");
+      return g;
+    });
     c.fillStyle = sclera;
     c.fillRect(-12, -13, 24, 26);
-    const iris = c.createLinearGradient(0, -6, 0, 7);
-    iris.addColorStop(0, "#0d5a7d");
-    iris.addColorStop(0.55, "#1e8fb4");
-    iris.addColorStop(1, "#7fe4f7");
+    const iris = duelBossPaint(c, "boss.iris", () => {
+      const g = c.createLinearGradient(0, -6, 0, 7);
+      g.addColorStop(0, "#0d5a7d");
+      g.addColorStop(0.55, "#1e8fb4");
+      g.addColorStop(1, "#7fe4f7");
+      return g;
+    });
     c.fillStyle = iris;
     c.beginPath();
     c.arc(look, 1, 6, 0, Math.PI * 2);
@@ -455,9 +483,12 @@
     c.beginPath();
     c.arc(look + 2.2, 3, 0.9, 0, Math.PI * 2);
     c.fill();
-    const lid = c.createLinearGradient(0, -13, 0, 0);
-    lid.addColorStop(0, "rgba(20,74,102,0.34)");
-    lid.addColorStop(1, "rgba(20,74,102,0)");
+    const lid = duelBossPaint(c, "boss.lid", () => {
+      const g = c.createLinearGradient(0, -13, 0, 0);
+      g.addColorStop(0, "rgba(20,74,102,0.34)");
+      g.addColorStop(1, "rgba(20,74,102,0)");
+      return g;
+    });
     c.fillStyle = lid;
     c.fillRect(-12, -13, 24, 9);
     c.restore();
@@ -469,10 +500,13 @@
     c.save();
     c.translate(0, -13.5);
     c.rotate(angry * (x < 0 ? 0.28 : -0.28));
-    const brow = c.createLinearGradient(0, -5.5, 0, 5);
-    brow.addColorStop(0, "#e8fbff");
-    brow.addColorStop(0.42, "#7ed2ec");
-    brow.addColorStop(1, "#2c84a9");
+    const brow = duelBossPaint(c, "boss.brow", () => {
+      const g = c.createLinearGradient(0, -5.5, 0, 5);
+      g.addColorStop(0, "#e8fbff");
+      g.addColorStop(0.42, "#7ed2ec");
+      g.addColorStop(1, "#2c84a9");
+      return g;
+    });
     c.fillStyle = brow;
     c.beginPath();
     c.moveTo(-12.5, 2.6);

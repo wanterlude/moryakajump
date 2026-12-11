@@ -3465,6 +3465,18 @@ var __srcSkins = (() => {
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
   // src/fx.ts
   // <<< chunk fx: начало — генерируется из src/chunks/ >>>
   var FX_SPECS = {
@@ -3862,6 +3874,7 @@ var __srcSkins = (() => {
   }
   var DUEL_BULLET_SPEED = [2.7, 3.1, 3.5];
   var DUEL_RING_COUNT = [12, 16, 20];
+  const DUEL_BOLT_HAIL_RADIUS = 4.4;
   var DUEL_PHASE_COLORS = ["#4fc3f7", "#ffc247", "#ff5c7a"];
   var duelState = {
     active: false,
@@ -4174,7 +4187,7 @@ var __srcSkins = (() => {
         const x = duelClamp(cols[i], 24, DUEL_W - 24);
         for (let y = -12; y < DUEL_PLAYER_Y - 40; y += 30) {
           duelPushEnemy(x, y, 0, speed * 2.3, "hail", {
-            r: 4.4, delay: Math.max(0, (y + 12) * 0.02), spin: Math.PI, spinRate: 0.1
+            r: DUEL_BOLT_HAIL_RADIUS, delay: Math.max(0, (y + 12) * 0.02), spin: Math.PI, spinRate: 0.1
           });
         }
       }
@@ -4385,8 +4398,8 @@ var __srcSkins = (() => {
     c.beginPath();
     c.roundRect(x, y, w, h, Math.max(0, Math.min(r, Math.min(w, h) / 2)));
   }
+  const duelGlyphWidths = new WeakMap();
   function duelText(c, text, x, y, size, color, align = "left", tracking = 0, weight = "bold") {
-    const chars = [...text];
     c.save();
     c.font = `${weight} ${size}px ${FONT_STACK}`;
     c.fillStyle = color;
@@ -4397,7 +4410,20 @@ var __srcSkins = (() => {
       c.restore();
       return c.measureText(text).width;
     }
-    const widths = chars.map((ch) => c.measureText(ch).width);
+    const chars = [...text];
+    let fonts = duelGlyphWidths.get(c);
+    if (!fonts) duelGlyphWidths.set(c, fonts = new Map());
+    const font = c.font;
+    let glyphs = fonts.get(font);
+    if (!glyphs) fonts.set(font, glyphs = new Map());
+    const widths = chars.map((ch) => {
+      let width = glyphs.get(ch);
+      if (width === undefined) {
+        width = c.measureText(ch).width;
+        glyphs.set(ch, width);
+      }
+      return width;
+    });
     const total = widths.reduce((sum, w) => sum + w, 0) + tracking * Math.max(0, chars.length - 1);
     let cursor = align === "center" ? x - total / 2 : align === "right" ? x - total : x;
     c.textAlign = "left";
@@ -4558,12 +4584,13 @@ var __srcSkins = (() => {
     for (let pass = 0; pass < 2; pass++) {
       const color = pass === 0 ? colorA : colorB;
       const baseY = 74 + seed * 0.5 + pass * 54;
+      c.globalAlpha = (pass === 0 ? 0.09 : 0.06) * strength;
+      const sprite = duelGlowSprite(color);
       for (let i = 0; i < 13; i++) {
         const x = -26 + i * 36 + Math.sin(t / 190 + i * 0.85 + seed) * 18;
         const y = baseY + Math.sin(i * 0.72 + t / 150 + seed) * 21 + Math.sin(i * 1.9 + seed) * 7;
         const rr = 46 + Math.sin(i * 1.3 + seed) * 12;
-        c.globalAlpha = (pass === 0 ? 0.09 : 0.06) * strength;
-        duelDrawGlow(c, x, y, rr, color);
+        c.drawImage(sprite, x - rr, y - rr, rr * 2, rr * 2);
       }
     }
     // Вертикальные «столбы» сияния
@@ -4579,20 +4606,21 @@ var __srcSkins = (() => {
     // Яркая дуга-гребень
     c.lineCap = "round";
     c.lineJoin = "round";
+    c.beginPath();
+    for (let x = -20; x <= DUEL_W + 20; x += 14) {
+      const y = 128 + seed * 0.5 + Math.sin(x / 96 + t / 150 + seed) * 20 + Math.sin(x / 34 - t / 190) * 6;
+      if (x === -20) c.moveTo(x, y);
+      else c.lineTo(x, y);
+    }
     for (let k = 0; k < 3; k++) {
       c.globalAlpha = (0.05 - k * 0.012) * strength;
       c.strokeStyle = colorA;
       c.lineWidth = 26 - k * 7;
-      c.beginPath();
-      for (let x = -20; x <= DUEL_W + 20; x += 14) {
-        const y = 128 + seed * 0.5 + Math.sin(x / 96 + t / 150 + seed) * 20 + Math.sin(x / 34 - t / 190) * 6;
-        if (x === -20) c.moveTo(x, y);
-        else c.lineTo(x, y);
-      }
       c.stroke();
     }
     c.restore();
-  }  function duelBuildBackdrop() {
+  }
+  function duelBuildBackdrop() {
     const cv = document.createElement("canvas");
     cv.width = DUEL_W;
     cv.height = DUEL_H;
@@ -6022,6 +6050,60 @@ var __srcSkins = (() => {
     c.restore();
   }
   var duelBackdropCache = {};
+  let duelStormWarmupPending = false;
+  function duelPrepareStormBackdrop() {
+    if (duelBackdropCache.storm || duelStormWarmupPending) return;
+    duelStormWarmupPending = true;
+    const idle = (task) => {
+      if (typeof requestIdleCallback === "function") requestIdleCallback(task, { timeout: 350 });
+      else setTimeout(task, 0);
+    };
+    idle(() => {
+      if (!duelBackdropCanvas) duelBackdropCanvas = duelBuildBackdrop();
+      idle(() => {
+        try {
+          duelBackdropFor("storm");
+          duelGlowSprite(DUEL_ATTACK_COLORS.bolt);
+          duelGlowSprite("#9fe8ff");
+          idle(duelWarmStormRaster);
+        } finally {
+          duelStormWarmupPending = false;
+        }
+      });
+    });
+  }
+  function duelWarmStormRaster() {
+    if (duelState.active || typeof createImageBitmap !== "function") return;
+    const surface = document.createElement("canvas");
+    surface.width = DUEL_W * RENDER_SCALE;
+    surface.height = DUEL_H * RENDER_SCALE;
+    const c = surface.getContext("2d");
+    if (!c) return;
+    c.scale(RENDER_SCALE, RENDER_SCALE);
+    const live = duelState;
+    const hp = DUEL_BOSS_HP[2];
+    duelState = {
+      ...live, active: true, index: 2, bossKind: "storm", arena: "storm",
+      frame: 17, level: 1, bhp: hp, bmax: hp, lives: 5, shield: 0,
+      flash: 0, invuln: 0, over: false, particles: [],
+      telegraph: { kind: "shards", attack: "bolt", left: 30, total: 42, aimX: 200, cols: [200, 110, 298] },
+      bullets: [{ kind: "hail", x: 200, y: 240, vx: 0, vy: 1, r: DUEL_BOLT_HAIL_RADIUS }]
+    };
+    try {
+      duelDraw(c);
+      // Кольцо и снежинки используют общий рендер у всех боссов с этой атакой.
+      duelState.telegraph = {
+        kind: "ring", attack: "ring", left: 30, total: DUEL_TELEGRAPH_FRAMES.ring, gap: 1
+      };
+      duelDrawTelegraph(c);
+      duelState.bullets = [{ kind: "snowflake", x: 200, y: 240, vx: 0, vy: 1, r: 6 }];
+      duelDrawBullets(c);
+    } finally {
+      duelState = live;
+    }
+    // Снимок заставляет браузер выполнить команды вне первого видимого кадра.
+    createImageBitmap(surface).then((bitmap) => bitmap.close(), () => {});
+  }
   function duelBackdropFor(arena) {
     const key = arena || "shore";
     if (duelBackdropCache[key]) return duelBackdropCache[key];
@@ -6172,6 +6254,7 @@ var __srcSkins = (() => {
     c.drawImage(duelAuroraLayer, 0, 0, DUEL_W, 320);
     c.restore();
   }
+  const duelBackdropSpots = new WeakMap();
   function duelDrawBackdrop(c) {
     c.drawImage(duelBackdropFor(duelState.arena), 0, 0);
     const t = duelState.frame;
@@ -6192,9 +6275,13 @@ var __srcSkins = (() => {
       c.save();
       c.globalCompositeOperation = "lighter";
       c.globalAlpha = 0.07 + 0.025 * Math.sin(t / 80);
-      const spot = c.createRadialGradient(DUEL_W / 2, 200, 30, DUEL_W / 2, 200, 170);
-      spot.addColorStop(0, "rgba(198,240,255,0.55)");
-      spot.addColorStop(1, "rgba(198,240,255,0)");
+      let spot = duelBackdropSpots.get(c);
+      if (!spot) {
+        spot = c.createRadialGradient(DUEL_W / 2, 200, 30, DUEL_W / 2, 200, 170);
+        spot.addColorStop(0, "rgba(198,240,255,0.55)");
+        spot.addColorStop(1, "rgba(198,240,255,0)");
+        duelBackdropSpots.set(c, spot);
+      }
       c.fillStyle = spot;
       c.fillRect(0, 30, DUEL_W, 360);
       c.restore();
@@ -6257,15 +6344,17 @@ var __srcSkins = (() => {
 
     // Снегопад
     c.save();
+    c.fillStyle = "#ffffff";
+    const snowGlow = duelGlowSprite("#ffffff");
     for (const f of DUEL_SNOWFLAKES) {
       const y = (f.y + t * f.speed) % (DUEL_H + 30) - 15;
       const x = (f.x + Math.sin(t / 90 + f.phase) * (5 + f.depth * 7) + t * f.drift * 0.4) % (DUEL_W + 24) - 12;
       if (f.depth === 2) {
         c.globalAlpha = 0.1 + 0.07 * Math.sin(f.phase + t / 50);
-        duelDrawGlow(c, x, y, f.r * 4.4, "#ffffff");
+        const r = f.r * 4.4;
+        c.drawImage(snowGlow, x - r, y - r, r * 2, r * 2);
       } else {
         c.globalAlpha = (f.depth === 0 ? 0.22 : 0.34) + 0.14 * Math.sin(f.phase + t / 60);
-        c.fillStyle = "#ffffff";
         c.beginPath();
         c.arc(x, y, f.r, 0, Math.PI * 2);
         c.fill();
@@ -6350,6 +6439,14 @@ var __srcSkins = (() => {
     c.fill();
     c.restore();
   }
+  // Градиенты в локальных координатах следуют за трансформацией при заливке.
+  const duelBossPaints = new WeakMap();
+  function duelBossPaint(c, key, build) {
+    let paints = duelBossPaints.get(c);
+    if (!paints) duelBossPaints.set(c, paints = new Map());
+    if (!paints.has(key)) paints.set(key, build());
+    return paints.get(key);
+  }
   function duelDrawTelegraph(c) {
     const t = duelState.telegraph;
     if (!t) return;
@@ -6357,6 +6454,11 @@ var __srcSkins = (() => {
     const pulse = 0.5 + 0.5 * Math.sin(frame / 3.4);
     const progress = duelClamp(1 - t.left / Math.max(1, t.total), 0, 1);
     const attackKind = t.attack || t.kind;
+    if (attackKind === "bolt" && !t.boltPaintReady && progress >= 0.5) {
+      duelShardPaint(c, DUEL_BOLT_HAIL_RADIUS * 1.7);
+      duelGlowSprite("#9fe8ff");
+      t.boltPaintReady = true;
+    }
     const accent = DUEL_ATTACK_COLORS[attackKind] || "#8ad8ff";
     const bx = duelState.bx;
     const by = duelState.by;
@@ -6647,16 +6749,25 @@ var __srcSkins = (() => {
     if (!t) return 0;
     return duelClamp(1 - t.left / Math.max(1, t.total), 0, 1);
   }
+  // У каждого щупальца меняется только изгиб по X.
+  const duelTentacles = new Map();
   function duelTentacle(c, x0, y0, spread, len, width, sway, topColor, bottomColor, suckers) {
     const N = 12;
-    const pts = [];
-    for (let i = 0; i <= N; i++) {
-      const t = i / N;
-      const curl = t > 0.7 ? Math.pow((t - 0.7) / 0.3, 2) * len * 0.3 : 0;
-      const x = x0 + spread * (t * t * 30 + t * 12) + sway * t * t;
-      const y = y0 + len * t - curl;
-      pts.push({ x, y, w: Math.max(2.3, width * (1 - 0.78 * t)), t });
+    const key = [x0, y0, spread, len, width, topColor, bottomColor].join("/");
+    let pts = duelTentacles.get(key);
+    if (!pts) {
+      pts = [];
+      for (let i = 0; i <= N; i++) {
+        const t = i / N;
+        const curl = t > 0.7 ? Math.pow((t - 0.7) / 0.3, 2) * len * 0.3 : 0;
+        pts.push({
+          baseX: x0 + spread * (t * t * 30 + t * 12), x: 0, y: y0 + len * t - curl,
+          w: Math.max(2.3, width * (1 - 0.78 * t)), t, color: duelLerpColor(topColor, bottomColor, t)
+        });
+      }
+      duelTentacles.set(key, pts);
     }
+    for (const p of pts) p.x = p.baseX + sway * p.t * p.t;
     c.lineCap = "round";
     c.lineJoin = "round";
     // Тёмная подложка: держит силуэт щупальца на светлом фоне
@@ -6673,7 +6784,7 @@ var __srcSkins = (() => {
     for (let i = 0; i < N; i++) {
       const p = pts[i];
       const q = pts[i + 1];
-      c.strokeStyle = duelLerpColor(topColor, bottomColor, i / N);
+      c.strokeStyle = p.color;
       c.lineWidth = (p.w + q.w) * 0.5;
       c.beginPath();
       c.moveTo(p.x, p.y);
@@ -6782,15 +6893,21 @@ var __srcSkins = (() => {
     c.beginPath();
     c.ellipse(0, 0, 10.6, 11.8, 0, 0, Math.PI * 2);
     c.clip();
-    const sclera = c.createLinearGradient(0, -12, 0, 12);
-    sclera.addColorStop(0, "#ffffff");
-    sclera.addColorStop(1, "#cfeeff");
+    const sclera = duelBossPaint(c, "boss.sclera", () => {
+      const g = c.createLinearGradient(0, -12, 0, 12);
+      g.addColorStop(0, "#ffffff");
+      g.addColorStop(1, "#cfeeff");
+      return g;
+    });
     c.fillStyle = sclera;
     c.fillRect(-12, -13, 24, 26);
-    const iris = c.createLinearGradient(0, -6, 0, 7);
-    iris.addColorStop(0, "#0d5a7d");
-    iris.addColorStop(0.55, "#1e8fb4");
-    iris.addColorStop(1, "#7fe4f7");
+    const iris = duelBossPaint(c, "boss.iris", () => {
+      const g = c.createLinearGradient(0, -6, 0, 7);
+      g.addColorStop(0, "#0d5a7d");
+      g.addColorStop(0.55, "#1e8fb4");
+      g.addColorStop(1, "#7fe4f7");
+      return g;
+    });
     c.fillStyle = iris;
     c.beginPath();
     c.arc(look, 1, 6, 0, Math.PI * 2);
@@ -6807,9 +6924,12 @@ var __srcSkins = (() => {
     c.beginPath();
     c.arc(look + 2.2, 3, 0.9, 0, Math.PI * 2);
     c.fill();
-    const lid = c.createLinearGradient(0, -13, 0, 0);
-    lid.addColorStop(0, "rgba(20,74,102,0.34)");
-    lid.addColorStop(1, "rgba(20,74,102,0)");
+    const lid = duelBossPaint(c, "boss.lid", () => {
+      const g = c.createLinearGradient(0, -13, 0, 0);
+      g.addColorStop(0, "rgba(20,74,102,0.34)");
+      g.addColorStop(1, "rgba(20,74,102,0)");
+      return g;
+    });
     c.fillStyle = lid;
     c.fillRect(-12, -13, 24, 9);
     c.restore();
@@ -6821,10 +6941,13 @@ var __srcSkins = (() => {
     c.save();
     c.translate(0, -13.5);
     c.rotate(angry * (x < 0 ? 0.28 : -0.28));
-    const brow = c.createLinearGradient(0, -5.5, 0, 5);
-    brow.addColorStop(0, "#e8fbff");
-    brow.addColorStop(0.42, "#7ed2ec");
-    brow.addColorStop(1, "#2c84a9");
+    const brow = duelBossPaint(c, "boss.brow", () => {
+      const g = c.createLinearGradient(0, -5.5, 0, 5);
+      g.addColorStop(0, "#e8fbff");
+      g.addColorStop(0.42, "#7ed2ec");
+      g.addColorStop(1, "#2c84a9");
+      return g;
+    });
     c.fillStyle = brow;
     c.beginPath();
     c.moveTo(-12.5, 2.6);
@@ -6846,7 +6969,8 @@ var __srcSkins = (() => {
     c.stroke();
     c.restore();
     c.restore();
-  }  function duelBossCrown(c, t, tension, accent) {
+  }
+  function duelBossCrown(c, t, tension, accent) {
     const shards = [
       { x: -30, h: 24, w: 13, lean: -5 },
       { x: -16, h: 34, w: 16, lean: -2 },
@@ -6956,10 +7080,13 @@ var __srcSkins = (() => {
     c.scale(breathe, breathe);
 
     // Аура и морозный ореол
-    const shade = c.createRadialGradient(0, 34, 12, 0, 44, 122);
-    shade.addColorStop(0, "rgba(12,58,86,0.13)");
-    shade.addColorStop(0.65, "rgba(12,58,86,0.05)");
-    shade.addColorStop(1, "rgba(12,58,86,0)");
+    const shade = duelBossPaint(c, "kraken.shade", () => {
+      const g = c.createRadialGradient(0, 34, 12, 0, 44, 122);
+      g.addColorStop(0, "rgba(12,58,86,0.13)");
+      g.addColorStop(0.65, "rgba(12,58,86,0.05)");
+      g.addColorStop(1, "rgba(12,58,86,0)");
+      return g;
+    });
     c.fillStyle = shade;
     c.beginPath();
     c.ellipse(0, 48, 118, 96, 0, 0, Math.PI * 2);
@@ -6993,13 +7120,16 @@ var __srcSkins = (() => {
 
     // Тело
     c.save();
-    const bodyGrad = c.createRadialGradient(-16, -22, 8, 2, 6, 78);
-    bodyGrad.addColorStop(0, "#ffffff");
-    bodyGrad.addColorStop(0.2, "#e8fbff");
-    bodyGrad.addColorStop(0.46, "#b3e6f7");
-    bodyGrad.addColorStop(0.7, "#74c6e2");
-    bodyGrad.addColorStop(0.88, "#3a92b7");
-    bodyGrad.addColorStop(1, "#256f8e");
+    const bodyGrad = duelBossPaint(c, "kraken.bodyGrad", () => {
+      const g = c.createRadialGradient(-16, -22, 8, 2, 6, 78);
+      g.addColorStop(0, "#ffffff");
+      g.addColorStop(0.2, "#e8fbff");
+      g.addColorStop(0.46, "#b3e6f7");
+      g.addColorStop(0.7, "#74c6e2");
+      g.addColorStop(0.88, "#3a92b7");
+      g.addColorStop(1, "#256f8e");
+      return g;
+    });
     c.fillStyle = bodyGrad;
     duelBossBodyPath(c);
     c.fill();
@@ -7012,9 +7142,12 @@ var __srcSkins = (() => {
     duelBossBodyPath(c);
     c.clip();
 
-    const bottomShade = c.createLinearGradient(0, -8, 0, 42);
-    bottomShade.addColorStop(0, "rgba(14,72,102,0)");
-    bottomShade.addColorStop(1, "rgba(12,64,92,0.34)");
+    const bottomShade = duelBossPaint(c, "kraken.bottomShade", () => {
+      const g = c.createLinearGradient(0, -8, 0, 42);
+      g.addColorStop(0, "rgba(14,72,102,0)");
+      g.addColorStop(1, "rgba(12,64,92,0.34)");
+      return g;
+    });
     c.fillStyle = bottomShade;
     c.fillRect(-50, -8, 100, 52);
 
@@ -7056,10 +7189,13 @@ var __srcSkins = (() => {
     c.restore();
 
     // Бликовая полоса
-    const sheen = c.createRadialGradient(-22, -28, 3, -22, -28, 30);
-    sheen.addColorStop(0, "rgba(255,255,255,0.72)");
-    sheen.addColorStop(0.55, "rgba(255,255,255,0.16)");
-    sheen.addColorStop(1, "rgba(255,255,255,0)");
+    const sheen = duelBossPaint(c, "kraken.sheen", () => {
+      const g = c.createRadialGradient(-22, -28, 3, -22, -28, 30);
+      g.addColorStop(0, "rgba(255,255,255,0.72)");
+      g.addColorStop(0.55, "rgba(255,255,255,0.16)");
+      g.addColorStop(1, "rgba(255,255,255,0)");
+      return g;
+    });
     c.fillStyle = sheen;
     c.beginPath();
     c.ellipse(-22, -28, 26, 18, -0.4, 0, Math.PI * 2);
@@ -7068,10 +7204,13 @@ var __srcSkins = (() => {
     duelBossCracks(c, duelState.level, t);
     c.restore();
 
-    const rim = c.createLinearGradient(-44, -44, 22, 34);
-    rim.addColorStop(0, "rgba(255,255,255,0.95)");
-    rim.addColorStop(0.42, "rgba(255,255,255,0.3)");
-    rim.addColorStop(1, "rgba(140,225,255,0)");
+    const rim = duelBossPaint(c, "kraken.rim", () => {
+      const g = c.createLinearGradient(-44, -44, 22, 34);
+      g.addColorStop(0, "rgba(255,255,255,0.95)");
+      g.addColorStop(0.42, "rgba(255,255,255,0.3)");
+      g.addColorStop(1, "rgba(140,225,255,0)");
+      return g;
+    });
     c.strokeStyle = rim;
     c.lineWidth = 2.4;
     duelBossBodyPath(c);
@@ -7080,10 +7219,13 @@ var __srcSkins = (() => {
 
     // Мягкая тень под куполом, где выходят щупальца
     c.save();
-    const rootShade = c.createRadialGradient(0, 38, 4, 0, 38, 62);
-    rootShade.addColorStop(0, "rgba(10,60,88,0.2)");
-    rootShade.addColorStop(0.6, "rgba(10,60,88,0.08)");
-    rootShade.addColorStop(1, "rgba(10,60,88,0)");
+    const rootShade = duelBossPaint(c, "kraken.rootShade", () => {
+      const g = c.createRadialGradient(0, 38, 4, 0, 38, 62);
+      g.addColorStop(0, "rgba(10,60,88,0.2)");
+      g.addColorStop(0.6, "rgba(10,60,88,0.08)");
+      g.addColorStop(1, "rgba(10,60,88,0)");
+      return g;
+    });
     c.fillStyle = rootShade;
     c.beginPath();
     c.ellipse(0, 39, 58, 19, 0, 0, Math.PI * 2);
@@ -7188,9 +7330,12 @@ var __srcSkins = (() => {
     c.save();
     c.globalCompositeOperation = "lighter";
     c.globalAlpha = 0.1 + 0.04 * Math.sin(t / 30);
-    const mist = c.createRadialGradient(0, 140, 4, 0, 140, 92);
-    mist.addColorStop(0, "rgba(255,255,255,0.9)");
-    mist.addColorStop(1, "rgba(255,255,255,0)");
+    const mist = duelBossPaint(c, "kraken.mist", () => {
+      const g = c.createRadialGradient(0, 140, 4, 0, 140, 92);
+      g.addColorStop(0, "rgba(255,255,255,0.9)");
+      g.addColorStop(1, "rgba(255,255,255,0)");
+      return g;
+    });
     c.fillStyle = mist;
     c.beginPath();
     c.ellipse(0, 140, 92, 24, 0, 0, Math.PI * 2);
@@ -7263,10 +7408,13 @@ var __srcSkins = (() => {
     c.save();
     // Снежная мантия за плечами.
     c.save();
-    const cape = c.createLinearGradient(0, -34, 0, 26);
-    cape.addColorStop(0, "rgba(250,254,255,.92)");
-    cape.addColorStop(0.55, "rgba(214,241,250,.75)");
-    cape.addColorStop(1, "rgba(150,200,220,.25)");
+    const cape = duelBossPaint(c, "yeti.cape", () => {
+      const g = c.createLinearGradient(0, -34, 0, 26);
+      g.addColorStop(0, "rgba(250,254,255,.92)");
+      g.addColorStop(0.55, "rgba(214,241,250,.75)");
+      g.addColorStop(1, "rgba(150,200,220,.25)");
+      return g;
+    });
     c.fillStyle = cape;
     c.beginPath();
     c.moveTo(-48, -8);
@@ -7291,10 +7439,13 @@ var __srcSkins = (() => {
       c.save();
       c.translate(dir * 40, -18);
       c.rotate(dir * 0.16);
-      const rock = c.createLinearGradient(0, -12, 0, 18);
-      rock.addColorStop(0, "#7b8d99");
-      rock.addColorStop(0.55, "#556873");
-      rock.addColorStop(1, "#33434e");
+      const rock = duelBossPaint(c, "yeti.rock", () => {
+        const g = c.createLinearGradient(0, -12, 0, 18);
+        g.addColorStop(0, "#7b8d99");
+        g.addColorStop(0.55, "#556873");
+        g.addColorStop(1, "#33434e");
+        return g;
+      });
       c.fillStyle = rock;
       c.beginPath();
       c.moveTo(-16, -8);
@@ -7326,10 +7477,13 @@ var __srcSkins = (() => {
     }
     // Нагрудная пластина с руной.
     c.save();
-    const plate = c.createLinearGradient(0, -6, 0, 36);
-    plate.addColorStop(0, "#7b8d99");
-    plate.addColorStop(0.5, "#536672");
-    plate.addColorStop(1, "#33434e");
+    const plate = duelBossPaint(c, "yeti.plate", () => {
+      const g = c.createLinearGradient(0, -6, 0, 36);
+      g.addColorStop(0, "#7b8d99");
+      g.addColorStop(0.5, "#536672");
+      g.addColorStop(1, "#33434e");
+      return g;
+    });
     c.fillStyle = plate;
     c.beginPath();
     c.moveTo(-22, -6);
@@ -7467,20 +7621,26 @@ var __srcSkins = (() => {
     c.scale(breathe, breathe);
 
     // Холодная подложка: отделяет белую шерсть от светлой арены.
-    const silhouette = c.createRadialGradient(0, 0, 18, 0, 2, 108);
-    silhouette.addColorStop(0, "rgba(8,32,50,0.36)");
-    silhouette.addColorStop(0.62, "rgba(8,32,50,0.18)");
-    silhouette.addColorStop(1, "rgba(8,32,50,0)");
+    const silhouette = duelBossPaint(c, "yeti.silhouette", () => {
+      const g = c.createRadialGradient(0, 0, 18, 0, 2, 108);
+      g.addColorStop(0, "rgba(8,32,50,0.36)");
+      g.addColorStop(0.62, "rgba(8,32,50,0.18)");
+      g.addColorStop(1, "rgba(8,32,50,0)");
+      return g;
+    });
     c.fillStyle = silhouette;
     c.beginPath();
     c.arc(0, 2, 108, 0, Math.PI * 2);
     c.fill();
 
     // Тень и морозная аура
-    const shade = c.createRadialGradient(0, 54, 8, 0, 58, 92);
-    shade.addColorStop(0, "rgba(8,34,54,0.3)");
-    shade.addColorStop(0.7, "rgba(8,34,54,0.1)");
-    shade.addColorStop(1, "rgba(8,34,54,0)");
+    const shade = duelBossPaint(c, "yeti.shade", () => {
+      const g = c.createRadialGradient(0, 54, 8, 0, 58, 92);
+      g.addColorStop(0, "rgba(8,34,54,0.3)");
+      g.addColorStop(0.7, "rgba(8,34,54,0.1)");
+      g.addColorStop(1, "rgba(8,34,54,0)");
+      return g;
+    });
     c.fillStyle = shade;
     c.beginPath();
     c.ellipse(0, 58, 82, 22, 0, 0, Math.PI * 2);
@@ -7499,10 +7659,13 @@ var __srcSkins = (() => {
       c.save();
       c.translate(dir * 40, -6);
       c.rotate(dir * (0.5 + armSway * 0.01 + tension * 0.16));
-      const armG = c.createLinearGradient(0, 0, dir * 16, 58);
-      armG.addColorStop(0, "#dff6ff");
-      armG.addColorStop(0.55, "#a8d9ea");
-      armG.addColorStop(1, "#6ba7c1");
+      const armG = duelBossPaint(c, "yeti.armG" + dir, () => {
+        const g = c.createLinearGradient(0, 0, dir * 16, 58);
+        g.addColorStop(0, "#dff6ff");
+        g.addColorStop(0.55, "#a8d9ea");
+        g.addColorStop(1, "#6ba7c1");
+        return g;
+      });
       c.fillStyle = armG;
       c.beginPath();
       c.ellipse(dir * 6, 26, 15, 30, dir * 0.18, 0, Math.PI * 2);
@@ -7532,9 +7695,12 @@ var __srcSkins = (() => {
     // Ноги
     for (const dir of [-1, 1]) {
       c.save();
-      const legG = c.createLinearGradient(dir * 18, 30, dir * 24, 62);
-      legG.addColorStop(0, "#c7e9f5");
-      legG.addColorStop(1, "#5d95b0");
+      const legG = duelBossPaint(c, "yeti.legG" + dir, () => {
+        const g = c.createLinearGradient(dir * 18, 30, dir * 24, 62);
+        g.addColorStop(0, "#c7e9f5");
+        g.addColorStop(1, "#5d95b0");
+        return g;
+      });
       c.fillStyle = legG;
       c.beginPath();
       c.ellipse(dir * 22, 44, 16, 18, dir * 0.1, 0, Math.PI * 2);
@@ -7546,11 +7712,14 @@ var __srcSkins = (() => {
     }
 
     // Торс: белая шерсть
-    const torso = c.createRadialGradient(-16, -30, 6, 0, 0, 66);
-    torso.addColorStop(0, "#ffffff");
-    torso.addColorStop(0.42, "#eefaff");
-    torso.addColorStop(0.68, "#b8dfee");
-    torso.addColorStop(1, "#6fa6be");
+    const torso = duelBossPaint(c, "yeti.torso", () => {
+      const g = c.createRadialGradient(-16, -30, 6, 0, 0, 66);
+      g.addColorStop(0, "#ffffff");
+      g.addColorStop(0.42, "#eefaff");
+      g.addColorStop(0.68, "#b8dfee");
+      g.addColorStop(1, "#6fa6be");
+      return g;
+    });
     c.fillStyle = torso;
     c.beginPath();
     c.ellipse(0, 2, 45, 50, 0, 0, Math.PI * 2);
@@ -7577,9 +7746,12 @@ var __srcSkins = (() => {
     }
 
     // Светлый живот
-    const belly = c.createRadialGradient(-6, 14, 4, 0, 18, 34);
-    belly.addColorStop(0, "rgba(255,255,255,0.95)");
-    belly.addColorStop(1, "rgba(255,255,255,0)");
+    const belly = duelBossPaint(c, "yeti.belly", () => {
+      const g = c.createRadialGradient(-6, 14, 4, 0, 18, 34);
+      g.addColorStop(0, "rgba(255,255,255,0.95)");
+      g.addColorStop(1, "rgba(255,255,255,0)");
+      return g;
+    });
     c.fillStyle = belly;
     c.beginPath();
     c.ellipse(0, 16, 26, 30, 0, 0, Math.PI * 2);
@@ -7604,10 +7776,13 @@ var __srcSkins = (() => {
       c.save();
       c.translate(dir * 24, headY - 18);
       c.rotate(dir * 0.5);
-      const horn = c.createLinearGradient(0, 0, dir * 10, -34);
-      horn.addColorStop(0, "#c9f2ff");
-      horn.addColorStop(0.5, "#8fd8ee");
-      horn.addColorStop(1, "#eafaff");
+      const horn = duelBossPaint(c, "yeti.horn" + dir, () => {
+        const g = c.createLinearGradient(0, 0, dir * 10, -34);
+        g.addColorStop(0, "#c9f2ff");
+        g.addColorStop(0.5, "#8fd8ee");
+        g.addColorStop(1, "#eafaff");
+        return g;
+      });
       c.fillStyle = horn;
       c.beginPath();
       c.moveTo(-6, 6);
@@ -7851,10 +8026,13 @@ var __srcSkins = (() => {
     if (defeated) c.rotate(0.06);
     c.scale(breathe, breathe);
 
-    const shade = c.createRadialGradient(0, 34, 12, 0, 44, 124);
-    shade.addColorStop(0, "rgba(18,44,86,0.18)");
-    shade.addColorStop(0.65, "rgba(18,44,86,0.07)");
-    shade.addColorStop(1, "rgba(18,44,86,0)");
+    const shade = duelBossPaint(c, "storm.shade", () => {
+      const g = c.createRadialGradient(0, 34, 12, 0, 44, 124);
+      g.addColorStop(0, "rgba(18,44,86,0.18)");
+      g.addColorStop(0.65, "rgba(18,44,86,0.07)");
+      g.addColorStop(1, "rgba(18,44,86,0)");
+      return g;
+    });
     c.fillStyle = shade;
     c.beginPath();
     c.ellipse(0, 48, 120, 98, 0, 0, Math.PI * 2);
@@ -7942,12 +8120,15 @@ var __srcSkins = (() => {
 
     // Купол.
     c.save();
-    const bodyGrad = c.createRadialGradient(-16, -24, 8, 2, 6, 78);
-    bodyGrad.addColorStop(0, "#cdeeff");
-    bodyGrad.addColorStop(0.24, "#8fd2ea");
-    bodyGrad.addColorStop(0.5, "#4f9fbd");
-    bodyGrad.addColorStop(0.78, "#2b6f92");
-    bodyGrad.addColorStop(1, "#123a58");
+    const bodyGrad = duelBossPaint(c, "storm.bodyGrad", () => {
+      const g = c.createRadialGradient(-16, -24, 8, 2, 6, 78);
+      g.addColorStop(0, "#cdeeff");
+      g.addColorStop(0.24, "#8fd2ea");
+      g.addColorStop(0.5, "#4f9fbd");
+      g.addColorStop(0.78, "#2b6f92");
+      g.addColorStop(1, "#123a58");
+      return g;
+    });
     c.fillStyle = bodyGrad;
     duelBossBodyPath(c);
     c.fill();
@@ -7958,14 +8139,20 @@ var __srcSkins = (() => {
     c.save();
     duelBossBodyPath(c);
     c.clip();
-    const bottomShade = c.createLinearGradient(0, -8, 0, 42);
-    bottomShade.addColorStop(0, "rgba(10,50,80,0)");
-    bottomShade.addColorStop(1, "rgba(8,38,60,0.4)");
+    const bottomShade = duelBossPaint(c, "storm.bottomShade", () => {
+      const g = c.createLinearGradient(0, -8, 0, 42);
+      g.addColorStop(0, "rgba(10,50,80,0)");
+      g.addColorStop(1, "rgba(8,38,60,0.4)");
+      return g;
+    });
     c.fillStyle = bottomShade;
     c.fillRect(-50, -8, 100, 52);
-    const sheen = c.createRadialGradient(-22, -28, 3, -22, -28, 30);
-    sheen.addColorStop(0, "rgba(255,255,255,0.55)");
-    sheen.addColorStop(1, "rgba(255,255,255,0)");
+    const sheen = duelBossPaint(c, "storm.sheen", () => {
+      const g = c.createRadialGradient(-22, -28, 3, -22, -28, 30);
+      g.addColorStop(0, "rgba(255,255,255,0.55)");
+      g.addColorStop(1, "rgba(255,255,255,0)");
+      return g;
+    });
     c.fillStyle = sheen;
     c.beginPath();
     c.ellipse(-22, -28, 26, 18, -0.4, 0, Math.PI * 2);
@@ -8003,10 +8190,13 @@ var __srcSkins = (() => {
       c.restore();
     }
     c.restore();
-    const rim = c.createLinearGradient(-44, -44, 22, 34);
-    rim.addColorStop(0, "rgba(220,250,255,.9)");
-    rim.addColorStop(0.42, "rgba(150,220,255,.3)");
-    rim.addColorStop(1, "rgba(120,160,255,0)");
+    const rim = duelBossPaint(c, "storm.rim", () => {
+      const g = c.createLinearGradient(-44, -44, 22, 34);
+      g.addColorStop(0, "rgba(220,250,255,.9)");
+      g.addColorStop(0.42, "rgba(150,220,255,.3)");
+      g.addColorStop(1, "rgba(120,160,255,0)");
+      return g;
+    });
     c.strokeStyle = rim;
     c.lineWidth = 2.2;
     duelBossBodyPath(c);
@@ -8390,10 +8580,13 @@ var __srcSkins = (() => {
       c.quadraticCurveTo(dir * 39, -56, dir * 29, -60);
       c.quadraticCurveTo(dir * 23, -45, dir * 12, -29);
       c.closePath();
-      const hg = c.createLinearGradient(dir * 14, -28, dir * 40, -58);
-      hg.addColorStop(0, "#eafaff");
-      hg.addColorStop(0.5, "#9fd8ec");
-      hg.addColorStop(1, "#4d93b4");
+      const hg = duelBossPaint(c, "leviathan.hg" + dir, () => {
+        const g = c.createLinearGradient(dir * 14, -28, dir * 40, -58);
+        g.addColorStop(0, "#eafaff");
+        g.addColorStop(0.5, "#9fd8ec");
+        g.addColorStop(1, "#4d93b4");
+        return g;
+      });
       c.fillStyle = hg;
       c.fill();
       c.strokeStyle = "rgba(12,48,72,0.5)";
@@ -8420,11 +8613,14 @@ var __srcSkins = (() => {
     duelLeviathanCrystal(c, 0, -40, 16, 9, 0, tint);
 
     // ---- Череп и длинное рыло (верхняя челюсть) ----
-    const skull = c.createLinearGradient(0, -44, 0, 42);
-    skull.addColorStop(0, "#ffffff");
-    skull.addColorStop(0.34, "#e8f9fd");
-    skull.addColorStop(0.68, "#9ad3e6");
-    skull.addColorStop(1, "#4f95b5");
+    const skull = duelBossPaint(c, "leviathan.skull", () => {
+      const g = c.createLinearGradient(0, -44, 0, 42);
+      g.addColorStop(0, "#ffffff");
+      g.addColorStop(0.34, "#e8f9fd");
+      g.addColorStop(0.68, "#9ad3e6");
+      g.addColorStop(1, "#4f95b5");
+      return g;
+    });
     c.fillStyle = skull;
     c.beginPath();
     c.moveTo(-22, -34);
@@ -8480,10 +8676,13 @@ var __srcSkins = (() => {
       c.lineTo(dir * 28, -14);
       c.quadraticCurveTo(dir * 16, -10, dir * 6, -13);
       c.closePath();
-      const bg = c.createLinearGradient(0, -35, 0, -12);
-      bg.addColorStop(0, "#ffffff");
-      bg.addColorStop(0.5, "#c4ecf9");
-      bg.addColorStop(1, "#5fa8c6");
+      const bg = duelBossPaint(c, "leviathan.bg", () => {
+        const g = c.createLinearGradient(0, -35, 0, -12);
+        g.addColorStop(0, "#ffffff");
+        g.addColorStop(0.5, "#c4ecf9");
+        g.addColorStop(1, "#5fa8c6");
+        return g;
+      });
       c.fillStyle = bg;
       c.fill();
       c.strokeStyle = "rgba(10,44,68,0.5)";
@@ -8514,9 +8713,12 @@ var __srcSkins = (() => {
     // ---- Нижняя челюсть ----
     c.save();
     c.translate(0, jawDrop);
-    const jaw = c.createLinearGradient(0, 8, 0, 48);
-    jaw.addColorStop(0, "#dff7ff");
-    jaw.addColorStop(1, "#2f7fa4");
+    const jaw = duelBossPaint(c, "leviathan.jaw", () => {
+      const g = c.createLinearGradient(0, 8, 0, 48);
+      g.addColorStop(0, "#dff7ff");
+      g.addColorStop(1, "#2f7fa4");
+      return g;
+    });
     c.fillStyle = jaw;
     c.beginPath();
     c.moveTo(-19, 5);
@@ -8606,10 +8808,13 @@ var __srcSkins = (() => {
       c.save();
       c.translate(dir * 17, 8);
       c.rotate(dir * 0.5 + wl2 * 0.02);
-      const bar = c.createLinearGradient(0, 0, dir * 10, 34);
-      bar.addColorStop(0, "rgba(235,250,255,0.95)");
-      bar.addColorStop(0.5, "rgba(150,220,240,0.6)");
-      bar.addColorStop(1, "rgba(150,220,240,0.05)");
+      const bar = duelBossPaint(c, "leviathan.bar" + dir, () => {
+        const g = c.createLinearGradient(0, 0, dir * 10, 34);
+        g.addColorStop(0, "rgba(235,250,255,0.95)");
+        g.addColorStop(0.5, "rgba(150,220,240,0.6)");
+        g.addColorStop(1, "rgba(150,220,240,0.05)");
+        return g;
+      });
       c.fillStyle = bar;
       c.beginPath();
       c.moveTo(0, 0);
@@ -8882,6 +9087,42 @@ var __srcSkins = (() => {
       c.stroke();
     }
   }
+  const duelShardGradients = new WeakMap();
+  const duelSnowflakeGeometry = new Map();
+  function duelSnowflakeRays(radius) {
+    let rays = duelSnowflakeGeometry.get(radius);
+    if (rays) return rays;
+    rays = [];
+    for (let k = 0; k < 6; k++) {
+      const a = k / 6 * Math.PI * 2;
+      const ex = Math.cos(a) * radius * 1.9;
+      const ey = Math.sin(a) * radius * 1.9;
+      rays.push([0, 0, ex, ey]);
+      rays.push([ex * 0.55, ey * 0.55, ex * 0.8 + Math.cos(a + 1.1) * 3, ey * 0.8 + Math.sin(a + 1.1) * 3]);
+      rays.push([ex * 0.55, ey * 0.55, ex * 0.8 + Math.cos(a - 1.1) * 3, ey * 0.8 + Math.sin(a - 1.1) * 3]);
+    }
+    duelSnowflakeGeometry.set(radius, rays);
+    return rays;
+  }
+  function duelShardPaint(c, len) {
+    let gradients = duelShardGradients.get(c);
+    if (!gradients) duelShardGradients.set(c, gradients = new Map());
+    let paint = gradients.get(len);
+    if (!paint) {
+      const trail = c.createLinearGradient(-len * 2.6, 0, len, 0);
+      trail.addColorStop(0, "rgba(150,225,255,0)");
+      trail.addColorStop(1, "rgba(190,240,255,0.75)");
+      const body = c.createLinearGradient(-len, 0, len, 0);
+      body.addColorStop(0, "#6fb6d6");
+      body.addColorStop(0.45, "#d9f7ff");
+      body.addColorStop(0.78, "#ffffff");
+      body.addColorStop(1, "#bfeeff");
+      paint = { trail, body };
+      if (gradients.size >= 32) gradients.clear();
+      gradients.set(len, paint);
+    }
+    return paint;
+  }
   function duelDrawBullets(c) {
     c.save();
     c.shadowColor = "rgba(6,30,48,.45)";
@@ -8890,6 +9131,12 @@ var __srcSkins = (() => {
     for (const b of duelState.bullets) {
       if (b.delay > 0) continue;
       const kind = b.kind || "shard";
+      // Залп молнии начинается выше экрана. Оставляем запас на ореол и тень.
+      if (kind === "hail") {
+        const margin = b.r * 4.5 + 12;
+        if (b.y < -margin || b.y > DUEL_H + margin ||
+            b.x < -margin || b.x > DUEL_W + margin) continue;
+      }
       const ang = Math.atan2(b.vy, b.vx);
       c.save();
       c.translate(b.x, b.y);
@@ -8974,21 +9221,12 @@ var __srcSkins = (() => {
         c.strokeStyle = "#e6faff";
         c.lineWidth = 1.6;
         c.lineCap = "round";
-        for (let k = 0; k < 6; k++) {
-          const a = k / 6 * Math.PI * 2;
-          const ex = Math.cos(a) * b.r * 1.9;
-          const ey = Math.sin(a) * b.r * 1.9;
-          c.beginPath();
-          c.moveTo(0, 0);
-          c.lineTo(ex, ey);
-          c.stroke();
-          c.beginPath();
-          c.moveTo(ex * 0.55, ey * 0.55);
-          c.lineTo(ex * 0.8 + Math.cos(a + 1.1) * 3, ey * 0.8 + Math.sin(a + 1.1) * 3);
-          c.moveTo(ex * 0.55, ey * 0.55);
-          c.lineTo(ex * 0.8 + Math.cos(a - 1.1) * 3, ey * 0.8 + Math.sin(a - 1.1) * 3);
-          c.stroke();
+        c.beginPath();
+        for (const [x1, y1, x2, y2] of duelSnowflakeRays(b.r)) {
+          c.moveTo(x1, y1);
+          c.lineTo(x2, y2);
         }
+        c.stroke();
         c.fillStyle = "#ffffff";
         c.beginPath();
         c.arc(0, 0, 2.2, 0, Math.PI * 2);
@@ -9079,10 +9317,8 @@ var __srcSkins = (() => {
       const wid = kind === "hail" ? b.r * 0.66 : b.r * 0.8;
       c.globalCompositeOperation = "lighter";
       c.globalAlpha = 0.5;
-      const trail = c.createLinearGradient(-len * 2.6, 0, len, 0);
-      trail.addColorStop(0, "rgba(150,225,255,0)");
-      trail.addColorStop(1, "rgba(190,240,255,0.75)");
-      c.fillStyle = trail;
+      const paint = duelShardPaint(c, len);
+      c.fillStyle = paint.trail;
       c.beginPath();
       c.moveTo(-len * 2.6, 0);
       c.lineTo(-len * 0.6, -wid * 1.1);
@@ -9093,12 +9329,7 @@ var __srcSkins = (() => {
       duelDrawGlow(c, 0, 0, b.r * 2.6, "#9fe8ff");
       c.globalAlpha = 1;
       c.globalCompositeOperation = "source-over";
-      const g = c.createLinearGradient(-len, 0, len, 0);
-      g.addColorStop(0, "#6fb6d6");
-      g.addColorStop(0.45, "#d9f7ff");
-      g.addColorStop(0.78, "#ffffff");
-      g.addColorStop(1, "#bfeeff");
-      duelShardShape(c, len, wid, g, "rgba(255,255,255,0.85)");
+      duelShardShape(c, len, wid, paint.body, "rgba(255,255,255,0.85)");
       c.strokeStyle = "rgba(78,150,188,0.55)";
       c.lineWidth = 0.8;
       c.beginPath();
@@ -21164,6 +21395,7 @@ var __srcSkins = (() => {
   loadVibration();
   loadVolume();
   // <<< chunk core: конец >>>
+  duelPrepareStormBackdrop();
   setTimeout(maybeShowTutorial, 500);
   // Тестовая сборка: сразу открываем вкладку карточек.
   setTimeout(function () {

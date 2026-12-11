@@ -108,10 +108,13 @@
     c.scale(breathe, breathe);
 
     // Аура и морозный ореол
-    const shade = c.createRadialGradient(0, 34, 12, 0, 44, 122);
-    shade.addColorStop(0, "rgba(12,58,86,0.13)");
-    shade.addColorStop(0.65, "rgba(12,58,86,0.05)");
-    shade.addColorStop(1, "rgba(12,58,86,0)");
+    const shade = duelBossPaint(c, "kraken.shade", () => {
+      const g = c.createRadialGradient(0, 34, 12, 0, 44, 122);
+      g.addColorStop(0, "rgba(12,58,86,0.13)");
+      g.addColorStop(0.65, "rgba(12,58,86,0.05)");
+      g.addColorStop(1, "rgba(12,58,86,0)");
+      return g;
+    });
     c.fillStyle = shade;
     c.beginPath();
     c.ellipse(0, 48, 118, 96, 0, 0, Math.PI * 2);
@@ -145,13 +148,16 @@
 
     // Тело
     c.save();
-    const bodyGrad = c.createRadialGradient(-16, -22, 8, 2, 6, 78);
-    bodyGrad.addColorStop(0, "#ffffff");
-    bodyGrad.addColorStop(0.2, "#e8fbff");
-    bodyGrad.addColorStop(0.46, "#b3e6f7");
-    bodyGrad.addColorStop(0.7, "#74c6e2");
-    bodyGrad.addColorStop(0.88, "#3a92b7");
-    bodyGrad.addColorStop(1, "#256f8e");
+    const bodyGrad = duelBossPaint(c, "kraken.bodyGrad", () => {
+      const g = c.createRadialGradient(-16, -22, 8, 2, 6, 78);
+      g.addColorStop(0, "#ffffff");
+      g.addColorStop(0.2, "#e8fbff");
+      g.addColorStop(0.46, "#b3e6f7");
+      g.addColorStop(0.7, "#74c6e2");
+      g.addColorStop(0.88, "#3a92b7");
+      g.addColorStop(1, "#256f8e");
+      return g;
+    });
     c.fillStyle = bodyGrad;
     duelBossBodyPath(c);
     c.fill();
@@ -164,9 +170,12 @@
     duelBossBodyPath(c);
     c.clip();
 
-    const bottomShade = c.createLinearGradient(0, -8, 0, 42);
-    bottomShade.addColorStop(0, "rgba(14,72,102,0)");
-    bottomShade.addColorStop(1, "rgba(12,64,92,0.34)");
+    const bottomShade = duelBossPaint(c, "kraken.bottomShade", () => {
+      const g = c.createLinearGradient(0, -8, 0, 42);
+      g.addColorStop(0, "rgba(14,72,102,0)");
+      g.addColorStop(1, "rgba(12,64,92,0.34)");
+      return g;
+    });
     c.fillStyle = bottomShade;
     c.fillRect(-50, -8, 100, 52);
 
@@ -208,10 +217,13 @@
     c.restore();
 
     // Бликовая полоса
-    const sheen = c.createRadialGradient(-22, -28, 3, -22, -28, 30);
-    sheen.addColorStop(0, "rgba(255,255,255,0.72)");
-    sheen.addColorStop(0.55, "rgba(255,255,255,0.16)");
-    sheen.addColorStop(1, "rgba(255,255,255,0)");
+    const sheen = duelBossPaint(c, "kraken.sheen", () => {
+      const g = c.createRadialGradient(-22, -28, 3, -22, -28, 30);
+      g.addColorStop(0, "rgba(255,255,255,0.72)");
+      g.addColorStop(0.55, "rgba(255,255,255,0.16)");
+      g.addColorStop(1, "rgba(255,255,255,0)");
+      return g;
+    });
     c.fillStyle = sheen;
     c.beginPath();
     c.ellipse(-22, -28, 26, 18, -0.4, 0, Math.PI * 2);
@@ -220,10 +232,13 @@
     duelBossCracks(c, duelState.level, t);
     c.restore();
 
-    const rim = c.createLinearGradient(-44, -44, 22, 34);
-    rim.addColorStop(0, "rgba(255,255,255,0.95)");
-    rim.addColorStop(0.42, "rgba(255,255,255,0.3)");
-    rim.addColorStop(1, "rgba(140,225,255,0)");
+    const rim = duelBossPaint(c, "kraken.rim", () => {
+      const g = c.createLinearGradient(-44, -44, 22, 34);
+      g.addColorStop(0, "rgba(255,255,255,0.95)");
+      g.addColorStop(0.42, "rgba(255,255,255,0.3)");
+      g.addColorStop(1, "rgba(140,225,255,0)");
+      return g;
+    });
     c.strokeStyle = rim;
     c.lineWidth = 2.4;
     duelBossBodyPath(c);
@@ -232,10 +247,13 @@
 
     // Мягкая тень под куполом, где выходят щупальца
     c.save();
-    const rootShade = c.createRadialGradient(0, 38, 4, 0, 38, 62);
-    rootShade.addColorStop(0, "rgba(10,60,88,0.2)");
-    rootShade.addColorStop(0.6, "rgba(10,60,88,0.08)");
-    rootShade.addColorStop(1, "rgba(10,60,88,0)");
+    const rootShade = duelBossPaint(c, "kraken.rootShade", () => {
+      const g = c.createRadialGradient(0, 38, 4, 0, 38, 62);
+      g.addColorStop(0, "rgba(10,60,88,0.2)");
+      g.addColorStop(0.6, "rgba(10,60,88,0.08)");
+      g.addColorStop(1, "rgba(10,60,88,0)");
+      return g;
+    });
     c.fillStyle = rootShade;
     c.beginPath();
     c.ellipse(0, 39, 58, 19, 0, 0, Math.PI * 2);
@@ -340,9 +358,12 @@
     c.save();
     c.globalCompositeOperation = "lighter";
     c.globalAlpha = 0.1 + 0.04 * Math.sin(t / 30);
-    const mist = c.createRadialGradient(0, 140, 4, 0, 140, 92);
-    mist.addColorStop(0, "rgba(255,255,255,0.9)");
-    mist.addColorStop(1, "rgba(255,255,255,0)");
+    const mist = duelBossPaint(c, "kraken.mist", () => {
+      const g = c.createRadialGradient(0, 140, 4, 0, 140, 92);
+      g.addColorStop(0, "rgba(255,255,255,0.9)");
+      g.addColorStop(1, "rgba(255,255,255,0)");
+      return g;
+    });
     c.fillStyle = mist;
     c.beginPath();
     c.ellipse(0, 140, 92, 24, 0, 0, Math.PI * 2);

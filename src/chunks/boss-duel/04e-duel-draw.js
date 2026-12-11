@@ -22,6 +22,42 @@
       c.stroke();
     }
   }
+  const duelShardGradients = new WeakMap();
+  const duelSnowflakeGeometry = new Map();
+  function duelSnowflakeRays(radius) {
+    let rays = duelSnowflakeGeometry.get(radius);
+    if (rays) return rays;
+    rays = [];
+    for (let k = 0; k < 6; k++) {
+      const a = k / 6 * Math.PI * 2;
+      const ex = Math.cos(a) * radius * 1.9;
+      const ey = Math.sin(a) * radius * 1.9;
+      rays.push([0, 0, ex, ey]);
+      rays.push([ex * 0.55, ey * 0.55, ex * 0.8 + Math.cos(a + 1.1) * 3, ey * 0.8 + Math.sin(a + 1.1) * 3]);
+      rays.push([ex * 0.55, ey * 0.55, ex * 0.8 + Math.cos(a - 1.1) * 3, ey * 0.8 + Math.sin(a - 1.1) * 3]);
+    }
+    duelSnowflakeGeometry.set(radius, rays);
+    return rays;
+  }
+  function duelShardPaint(c, len) {
+    let gradients = duelShardGradients.get(c);
+    if (!gradients) duelShardGradients.set(c, gradients = new Map());
+    let paint = gradients.get(len);
+    if (!paint) {
+      const trail = c.createLinearGradient(-len * 2.6, 0, len, 0);
+      trail.addColorStop(0, "rgba(150,225,255,0)");
+      trail.addColorStop(1, "rgba(190,240,255,0.75)");
+      const body = c.createLinearGradient(-len, 0, len, 0);
+      body.addColorStop(0, "#6fb6d6");
+      body.addColorStop(0.45, "#d9f7ff");
+      body.addColorStop(0.78, "#ffffff");
+      body.addColorStop(1, "#bfeeff");
+      paint = { trail, body };
+      if (gradients.size >= 32) gradients.clear();
+      gradients.set(len, paint);
+    }
+    return paint;
+  }
   function duelDrawBullets(c) {
     c.save();
     c.shadowColor = "rgba(6,30,48,.45)";
@@ -30,6 +66,12 @@
     for (const b of duelState.bullets) {
       if (b.delay > 0) continue;
       const kind = b.kind || "shard";
+      // Залп молнии начинается выше экрана. Оставляем запас на ореол и тень.
+      if (kind === "hail") {
+        const margin = b.r * 4.5 + 12;
+        if (b.y < -margin || b.y > DUEL_H + margin ||
+            b.x < -margin || b.x > DUEL_W + margin) continue;
+      }
       const ang = Math.atan2(b.vy, b.vx);
       c.save();
       c.translate(b.x, b.y);
@@ -114,21 +156,12 @@
         c.strokeStyle = "#e6faff";
         c.lineWidth = 1.6;
         c.lineCap = "round";
-        for (let k = 0; k < 6; k++) {
-          const a = k / 6 * Math.PI * 2;
-          const ex = Math.cos(a) * b.r * 1.9;
-          const ey = Math.sin(a) * b.r * 1.9;
-          c.beginPath();
-          c.moveTo(0, 0);
-          c.lineTo(ex, ey);
-          c.stroke();
-          c.beginPath();
-          c.moveTo(ex * 0.55, ey * 0.55);
-          c.lineTo(ex * 0.8 + Math.cos(a + 1.1) * 3, ey * 0.8 + Math.sin(a + 1.1) * 3);
-          c.moveTo(ex * 0.55, ey * 0.55);
-          c.lineTo(ex * 0.8 + Math.cos(a - 1.1) * 3, ey * 0.8 + Math.sin(a - 1.1) * 3);
-          c.stroke();
+        c.beginPath();
+        for (const [x1, y1, x2, y2] of duelSnowflakeRays(b.r)) {
+          c.moveTo(x1, y1);
+          c.lineTo(x2, y2);
         }
+        c.stroke();
         c.fillStyle = "#ffffff";
         c.beginPath();
         c.arc(0, 0, 2.2, 0, Math.PI * 2);
@@ -219,10 +252,8 @@
       const wid = kind === "hail" ? b.r * 0.66 : b.r * 0.8;
       c.globalCompositeOperation = "lighter";
       c.globalAlpha = 0.5;
-      const trail = c.createLinearGradient(-len * 2.6, 0, len, 0);
-      trail.addColorStop(0, "rgba(150,225,255,0)");
-      trail.addColorStop(1, "rgba(190,240,255,0.75)");
-      c.fillStyle = trail;
+      const paint = duelShardPaint(c, len);
+      c.fillStyle = paint.trail;
       c.beginPath();
       c.moveTo(-len * 2.6, 0);
       c.lineTo(-len * 0.6, -wid * 1.1);
@@ -233,12 +264,7 @@
       duelDrawGlow(c, 0, 0, b.r * 2.6, "#9fe8ff");
       c.globalAlpha = 1;
       c.globalCompositeOperation = "source-over";
-      const g = c.createLinearGradient(-len, 0, len, 0);
-      g.addColorStop(0, "#6fb6d6");
-      g.addColorStop(0.45, "#d9f7ff");
-      g.addColorStop(0.78, "#ffffff");
-      g.addColorStop(1, "#bfeeff");
-      duelShardShape(c, len, wid, g, "rgba(255,255,255,0.85)");
+      duelShardShape(c, len, wid, paint.body, "rgba(255,255,255,0.85)");
       c.strokeStyle = "rgba(78,150,188,0.55)";
       c.lineWidth = 0.8;
       c.beginPath();

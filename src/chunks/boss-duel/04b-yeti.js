@@ -21,10 +21,13 @@
     c.save();
     // Снежная мантия за плечами.
     c.save();
-    const cape = c.createLinearGradient(0, -34, 0, 26);
-    cape.addColorStop(0, "rgba(250,254,255,.92)");
-    cape.addColorStop(0.55, "rgba(214,241,250,.75)");
-    cape.addColorStop(1, "rgba(150,200,220,.25)");
+    const cape = duelBossPaint(c, "yeti.cape", () => {
+      const g = c.createLinearGradient(0, -34, 0, 26);
+      g.addColorStop(0, "rgba(250,254,255,.92)");
+      g.addColorStop(0.55, "rgba(214,241,250,.75)");
+      g.addColorStop(1, "rgba(150,200,220,.25)");
+      return g;
+    });
     c.fillStyle = cape;
     c.beginPath();
     c.moveTo(-48, -8);
@@ -49,10 +52,13 @@
       c.save();
       c.translate(dir * 40, -18);
       c.rotate(dir * 0.16);
-      const rock = c.createLinearGradient(0, -12, 0, 18);
-      rock.addColorStop(0, "#7b8d99");
-      rock.addColorStop(0.55, "#556873");
-      rock.addColorStop(1, "#33434e");
+      const rock = duelBossPaint(c, "yeti.rock", () => {
+        const g = c.createLinearGradient(0, -12, 0, 18);
+        g.addColorStop(0, "#7b8d99");
+        g.addColorStop(0.55, "#556873");
+        g.addColorStop(1, "#33434e");
+        return g;
+      });
       c.fillStyle = rock;
       c.beginPath();
       c.moveTo(-16, -8);
@@ -84,10 +90,13 @@
     }
     // Нагрудная пластина с руной.
     c.save();
-    const plate = c.createLinearGradient(0, -6, 0, 36);
-    plate.addColorStop(0, "#7b8d99");
-    plate.addColorStop(0.5, "#536672");
-    plate.addColorStop(1, "#33434e");
+    const plate = duelBossPaint(c, "yeti.plate", () => {
+      const g = c.createLinearGradient(0, -6, 0, 36);
+      g.addColorStop(0, "#7b8d99");
+      g.addColorStop(0.5, "#536672");
+      g.addColorStop(1, "#33434e");
+      return g;
+    });
     c.fillStyle = plate;
     c.beginPath();
     c.moveTo(-22, -6);
@@ -225,20 +234,26 @@
     c.scale(breathe, breathe);
 
     // Холодная подложка: отделяет белую шерсть от светлой арены.
-    const silhouette = c.createRadialGradient(0, 0, 18, 0, 2, 108);
-    silhouette.addColorStop(0, "rgba(8,32,50,0.36)");
-    silhouette.addColorStop(0.62, "rgba(8,32,50,0.18)");
-    silhouette.addColorStop(1, "rgba(8,32,50,0)");
+    const silhouette = duelBossPaint(c, "yeti.silhouette", () => {
+      const g = c.createRadialGradient(0, 0, 18, 0, 2, 108);
+      g.addColorStop(0, "rgba(8,32,50,0.36)");
+      g.addColorStop(0.62, "rgba(8,32,50,0.18)");
+      g.addColorStop(1, "rgba(8,32,50,0)");
+      return g;
+    });
     c.fillStyle = silhouette;
     c.beginPath();
     c.arc(0, 2, 108, 0, Math.PI * 2);
     c.fill();
 
     // Тень и морозная аура
-    const shade = c.createRadialGradient(0, 54, 8, 0, 58, 92);
-    shade.addColorStop(0, "rgba(8,34,54,0.3)");
-    shade.addColorStop(0.7, "rgba(8,34,54,0.1)");
-    shade.addColorStop(1, "rgba(8,34,54,0)");
+    const shade = duelBossPaint(c, "yeti.shade", () => {
+      const g = c.createRadialGradient(0, 54, 8, 0, 58, 92);
+      g.addColorStop(0, "rgba(8,34,54,0.3)");
+      g.addColorStop(0.7, "rgba(8,34,54,0.1)");
+      g.addColorStop(1, "rgba(8,34,54,0)");
+      return g;
+    });
     c.fillStyle = shade;
     c.beginPath();
     c.ellipse(0, 58, 82, 22, 0, 0, Math.PI * 2);
@@ -257,10 +272,13 @@
       c.save();
       c.translate(dir * 40, -6);
       c.rotate(dir * (0.5 + armSway * 0.01 + tension * 0.16));
-      const armG = c.createLinearGradient(0, 0, dir * 16, 58);
-      armG.addColorStop(0, "#dff6ff");
-      armG.addColorStop(0.55, "#a8d9ea");
-      armG.addColorStop(1, "#6ba7c1");
+      const armG = duelBossPaint(c, "yeti.armG" + dir, () => {
+        const g = c.createLinearGradient(0, 0, dir * 16, 58);
+        g.addColorStop(0, "#dff6ff");
+        g.addColorStop(0.55, "#a8d9ea");
+        g.addColorStop(1, "#6ba7c1");
+        return g;
+      });
       c.fillStyle = armG;
       c.beginPath();
       c.ellipse(dir * 6, 26, 15, 30, dir * 0.18, 0, Math.PI * 2);
@@ -290,9 +308,12 @@
     // Ноги
     for (const dir of [-1, 1]) {
       c.save();
-      const legG = c.createLinearGradient(dir * 18, 30, dir * 24, 62);
-      legG.addColorStop(0, "#c7e9f5");
-      legG.addColorStop(1, "#5d95b0");
+      const legG = duelBossPaint(c, "yeti.legG" + dir, () => {
+        const g = c.createLinearGradient(dir * 18, 30, dir * 24, 62);
+        g.addColorStop(0, "#c7e9f5");
+        g.addColorStop(1, "#5d95b0");
+        return g;
+      });
       c.fillStyle = legG;
       c.beginPath();
       c.ellipse(dir * 22, 44, 16, 18, dir * 0.1, 0, Math.PI * 2);
@@ -304,11 +325,14 @@
     }
 
     // Торс: белая шерсть
-    const torso = c.createRadialGradient(-16, -30, 6, 0, 0, 66);
-    torso.addColorStop(0, "#ffffff");
-    torso.addColorStop(0.42, "#eefaff");
-    torso.addColorStop(0.68, "#b8dfee");
-    torso.addColorStop(1, "#6fa6be");
+    const torso = duelBossPaint(c, "yeti.torso", () => {
+      const g = c.createRadialGradient(-16, -30, 6, 0, 0, 66);
+      g.addColorStop(0, "#ffffff");
+      g.addColorStop(0.42, "#eefaff");
+      g.addColorStop(0.68, "#b8dfee");
+      g.addColorStop(1, "#6fa6be");
+      return g;
+    });
     c.fillStyle = torso;
     c.beginPath();
     c.ellipse(0, 2, 45, 50, 0, 0, Math.PI * 2);
@@ -335,9 +359,12 @@
     }
 
     // Светлый живот
-    const belly = c.createRadialGradient(-6, 14, 4, 0, 18, 34);
-    belly.addColorStop(0, "rgba(255,255,255,0.95)");
-    belly.addColorStop(1, "rgba(255,255,255,0)");
+    const belly = duelBossPaint(c, "yeti.belly", () => {
+      const g = c.createRadialGradient(-6, 14, 4, 0, 18, 34);
+      g.addColorStop(0, "rgba(255,255,255,0.95)");
+      g.addColorStop(1, "rgba(255,255,255,0)");
+      return g;
+    });
     c.fillStyle = belly;
     c.beginPath();
     c.ellipse(0, 16, 26, 30, 0, 0, Math.PI * 2);
@@ -362,10 +389,13 @@
       c.save();
       c.translate(dir * 24, headY - 18);
       c.rotate(dir * 0.5);
-      const horn = c.createLinearGradient(0, 0, dir * 10, -34);
-      horn.addColorStop(0, "#c9f2ff");
-      horn.addColorStop(0.5, "#8fd8ee");
-      horn.addColorStop(1, "#eafaff");
+      const horn = duelBossPaint(c, "yeti.horn" + dir, () => {
+        const g = c.createLinearGradient(0, 0, dir * 10, -34);
+        g.addColorStop(0, "#c9f2ff");
+        g.addColorStop(0.5, "#8fd8ee");
+        g.addColorStop(1, "#eafaff");
+        return g;
+      });
       c.fillStyle = horn;
       c.beginPath();
       c.moveTo(-6, 6);

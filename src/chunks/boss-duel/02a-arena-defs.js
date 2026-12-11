@@ -34,8 +34,8 @@
     c.beginPath();
     c.roundRect(x, y, w, h, Math.max(0, Math.min(r, Math.min(w, h) / 2)));
   }
+  const duelGlyphWidths = new WeakMap();
   function duelText(c, text, x, y, size, color, align = "left", tracking = 0, weight = "bold") {
-    const chars = [...text];
     c.save();
     c.font = `${weight} ${size}px ${FONT_STACK}`;
     c.fillStyle = color;
@@ -46,7 +46,20 @@
       c.restore();
       return c.measureText(text).width;
     }
-    const widths = chars.map((ch) => c.measureText(ch).width);
+    const chars = [...text];
+    let fonts = duelGlyphWidths.get(c);
+    if (!fonts) duelGlyphWidths.set(c, fonts = new Map());
+    const font = c.font;
+    let glyphs = fonts.get(font);
+    if (!glyphs) fonts.set(font, glyphs = new Map());
+    const widths = chars.map((ch) => {
+      let width = glyphs.get(ch);
+      if (width === undefined) {
+        width = c.measureText(ch).width;
+        glyphs.set(ch, width);
+      }
+      return width;
+    });
     const total = widths.reduce((sum, w) => sum + w, 0) + tracking * Math.max(0, chars.length - 1);
     let cursor = align === "center" ? x - total / 2 : align === "right" ? x - total : x;
     c.textAlign = "left";
@@ -207,12 +220,13 @@
     for (let pass = 0; pass < 2; pass++) {
       const color = pass === 0 ? colorA : colorB;
       const baseY = 74 + seed * 0.5 + pass * 54;
+      c.globalAlpha = (pass === 0 ? 0.09 : 0.06) * strength;
+      const sprite = duelGlowSprite(color);
       for (let i = 0; i < 13; i++) {
         const x = -26 + i * 36 + Math.sin(t / 190 + i * 0.85 + seed) * 18;
         const y = baseY + Math.sin(i * 0.72 + t / 150 + seed) * 21 + Math.sin(i * 1.9 + seed) * 7;
         const rr = 46 + Math.sin(i * 1.3 + seed) * 12;
-        c.globalAlpha = (pass === 0 ? 0.09 : 0.06) * strength;
-        duelDrawGlow(c, x, y, rr, color);
+        c.drawImage(sprite, x - rr, y - rr, rr * 2, rr * 2);
       }
     }
     // Вертикальные «столбы» сияния
@@ -228,16 +242,16 @@
     // Яркая дуга-гребень
     c.lineCap = "round";
     c.lineJoin = "round";
+    c.beginPath();
+    for (let x = -20; x <= DUEL_W + 20; x += 14) {
+      const y = 128 + seed * 0.5 + Math.sin(x / 96 + t / 150 + seed) * 20 + Math.sin(x / 34 - t / 190) * 6;
+      if (x === -20) c.moveTo(x, y);
+      else c.lineTo(x, y);
+    }
     for (let k = 0; k < 3; k++) {
       c.globalAlpha = (0.05 - k * 0.012) * strength;
       c.strokeStyle = colorA;
       c.lineWidth = 26 - k * 7;
-      c.beginPath();
-      for (let x = -20; x <= DUEL_W + 20; x += 14) {
-        const y = 128 + seed * 0.5 + Math.sin(x / 96 + t / 150 + seed) * 20 + Math.sin(x / 34 - t / 190) * 6;
-        if (x === -20) c.moveTo(x, y);
-        else c.lineTo(x, y);
-      }
       c.stroke();
     }
     c.restore();

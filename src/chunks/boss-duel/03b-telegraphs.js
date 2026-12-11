@@ -1,4 +1,58 @@
   var duelBackdropCache = {};
+  let duelStormWarmupPending = false;
+  function duelPrepareStormBackdrop() {
+    if (duelBackdropCache.storm || duelStormWarmupPending) return;
+    duelStormWarmupPending = true;
+    const idle = (task) => {
+      if (typeof requestIdleCallback === "function") requestIdleCallback(task, { timeout: 350 });
+      else setTimeout(task, 0);
+    };
+    idle(() => {
+      if (!duelBackdropCanvas) duelBackdropCanvas = duelBuildBackdrop();
+      idle(() => {
+        try {
+          duelBackdropFor("storm");
+          duelGlowSprite(DUEL_ATTACK_COLORS.bolt);
+          duelGlowSprite("#9fe8ff");
+          idle(duelWarmStormRaster);
+        } finally {
+          duelStormWarmupPending = false;
+        }
+      });
+    });
+  }
+  function duelWarmStormRaster() {
+    if (duelState.active || typeof createImageBitmap !== "function") return;
+    const surface = document.createElement("canvas");
+    surface.width = DUEL_W * RENDER_SCALE;
+    surface.height = DUEL_H * RENDER_SCALE;
+    const c = surface.getContext("2d");
+    if (!c) return;
+    c.scale(RENDER_SCALE, RENDER_SCALE);
+    const live = duelState;
+    const hp = DUEL_BOSS_HP[2];
+    duelState = {
+      ...live, active: true, index: 2, bossKind: "storm", arena: "storm",
+      frame: 17, level: 1, bhp: hp, bmax: hp, lives: 5, shield: 0,
+      flash: 0, invuln: 0, over: false, particles: [],
+      telegraph: { kind: "shards", attack: "bolt", left: 30, total: 42, aimX: 200, cols: [200, 110, 298] },
+      bullets: [{ kind: "hail", x: 200, y: 240, vx: 0, vy: 1, r: DUEL_BOLT_HAIL_RADIUS }]
+    };
+    try {
+      duelDraw(c);
+      // Кольцо и снежинки используют общий рендер у всех боссов с этой атакой.
+      duelState.telegraph = {
+        kind: "ring", attack: "ring", left: 30, total: DUEL_TELEGRAPH_FRAMES.ring, gap: 1
+      };
+      duelDrawTelegraph(c);
+      duelState.bullets = [{ kind: "snowflake", x: 200, y: 240, vx: 0, vy: 1, r: 6 }];
+      duelDrawBullets(c);
+    } finally {
+      duelState = live;
+    }
+    // Снимок заставляет браузер выполнить команды вне первого видимого кадра.
+    createImageBitmap(surface).then((bitmap) => bitmap.close(), () => {});
+  }
   function duelBackdropFor(arena) {
     const key = arena || "shore";
     if (duelBackdropCache[key]) return duelBackdropCache[key];
@@ -149,6 +203,7 @@
     c.drawImage(duelAuroraLayer, 0, 0, DUEL_W, 320);
     c.restore();
   }
+  const duelBackdropSpots = new WeakMap();
   function duelDrawBackdrop(c) {
     c.drawImage(duelBackdropFor(duelState.arena), 0, 0);
     const t = duelState.frame;
@@ -169,9 +224,13 @@
       c.save();
       c.globalCompositeOperation = "lighter";
       c.globalAlpha = 0.07 + 0.025 * Math.sin(t / 80);
-      const spot = c.createRadialGradient(DUEL_W / 2, 200, 30, DUEL_W / 2, 200, 170);
-      spot.addColorStop(0, "rgba(198,240,255,0.55)");
-      spot.addColorStop(1, "rgba(198,240,255,0)");
+      let spot = duelBackdropSpots.get(c);
+      if (!spot) {
+        spot = c.createRadialGradient(DUEL_W / 2, 200, 30, DUEL_W / 2, 200, 170);
+        spot.addColorStop(0, "rgba(198,240,255,0.55)");
+        spot.addColorStop(1, "rgba(198,240,255,0)");
+        duelBackdropSpots.set(c, spot);
+      }
       c.fillStyle = spot;
       c.fillRect(0, 30, DUEL_W, 360);
       c.restore();
@@ -234,15 +293,17 @@
 
     // Снегопад
     c.save();
+    c.fillStyle = "#ffffff";
+    const snowGlow = duelGlowSprite("#ffffff");
     for (const f of DUEL_SNOWFLAKES) {
       const y = (f.y + t * f.speed) % (DUEL_H + 30) - 15;
       const x = (f.x + Math.sin(t / 90 + f.phase) * (5 + f.depth * 7) + t * f.drift * 0.4) % (DUEL_W + 24) - 12;
       if (f.depth === 2) {
         c.globalAlpha = 0.1 + 0.07 * Math.sin(f.phase + t / 50);
-        duelDrawGlow(c, x, y, f.r * 4.4, "#ffffff");
+        const r = f.r * 4.4;
+        c.drawImage(snowGlow, x - r, y - r, r * 2, r * 2);
       } else {
         c.globalAlpha = (f.depth === 0 ? 0.22 : 0.34) + 0.14 * Math.sin(f.phase + t / 60);
-        c.fillStyle = "#ffffff";
         c.beginPath();
         c.arc(x, y, f.r, 0, Math.PI * 2);
         c.fill();

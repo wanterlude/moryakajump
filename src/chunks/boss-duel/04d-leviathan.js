@@ -215,10 +215,13 @@
       c.quadraticCurveTo(dir * 39, -56, dir * 29, -60);
       c.quadraticCurveTo(dir * 23, -45, dir * 12, -29);
       c.closePath();
-      const hg = c.createLinearGradient(dir * 14, -28, dir * 40, -58);
-      hg.addColorStop(0, "#eafaff");
-      hg.addColorStop(0.5, "#9fd8ec");
-      hg.addColorStop(1, "#4d93b4");
+      const hg = duelBossPaint(c, "leviathan.hg" + dir, () => {
+        const g = c.createLinearGradient(dir * 14, -28, dir * 40, -58);
+        g.addColorStop(0, "#eafaff");
+        g.addColorStop(0.5, "#9fd8ec");
+        g.addColorStop(1, "#4d93b4");
+        return g;
+      });
       c.fillStyle = hg;
       c.fill();
       c.strokeStyle = "rgba(12,48,72,0.5)";
@@ -245,11 +248,14 @@
     duelLeviathanCrystal(c, 0, -40, 16, 9, 0, tint);
 
     // ---- Череп и длинное рыло (верхняя челюсть) ----
-    const skull = c.createLinearGradient(0, -44, 0, 42);
-    skull.addColorStop(0, "#ffffff");
-    skull.addColorStop(0.34, "#e8f9fd");
-    skull.addColorStop(0.68, "#9ad3e6");
-    skull.addColorStop(1, "#4f95b5");
+    const skull = duelBossPaint(c, "leviathan.skull", () => {
+      const g = c.createLinearGradient(0, -44, 0, 42);
+      g.addColorStop(0, "#ffffff");
+      g.addColorStop(0.34, "#e8f9fd");
+      g.addColorStop(0.68, "#9ad3e6");
+      g.addColorStop(1, "#4f95b5");
+      return g;
+    });
     c.fillStyle = skull;
     c.beginPath();
     c.moveTo(-22, -34);
@@ -305,10 +311,13 @@
       c.lineTo(dir * 28, -14);
       c.quadraticCurveTo(dir * 16, -10, dir * 6, -13);
       c.closePath();
-      const bg = c.createLinearGradient(0, -35, 0, -12);
-      bg.addColorStop(0, "#ffffff");
-      bg.addColorStop(0.5, "#c4ecf9");
-      bg.addColorStop(1, "#5fa8c6");
+      const bg = duelBossPaint(c, "leviathan.bg", () => {
+        const g = c.createLinearGradient(0, -35, 0, -12);
+        g.addColorStop(0, "#ffffff");
+        g.addColorStop(0.5, "#c4ecf9");
+        g.addColorStop(1, "#5fa8c6");
+        return g;
+      });
       c.fillStyle = bg;
       c.fill();
       c.strokeStyle = "rgba(10,44,68,0.5)";
@@ -339,9 +348,12 @@
     // ---- Нижняя челюсть ----
     c.save();
     c.translate(0, jawDrop);
-    const jaw = c.createLinearGradient(0, 8, 0, 48);
-    jaw.addColorStop(0, "#dff7ff");
-    jaw.addColorStop(1, "#2f7fa4");
+    const jaw = duelBossPaint(c, "leviathan.jaw", () => {
+      const g = c.createLinearGradient(0, 8, 0, 48);
+      g.addColorStop(0, "#dff7ff");
+      g.addColorStop(1, "#2f7fa4");
+      return g;
+    });
     c.fillStyle = jaw;
     c.beginPath();
     c.moveTo(-19, 5);
@@ -431,10 +443,13 @@
       c.save();
       c.translate(dir * 17, 8);
       c.rotate(dir * 0.5 + wl2 * 0.02);
-      const bar = c.createLinearGradient(0, 0, dir * 10, 34);
-      bar.addColorStop(0, "rgba(235,250,255,0.95)");
-      bar.addColorStop(0.5, "rgba(150,220,240,0.6)");
-      bar.addColorStop(1, "rgba(150,220,240,0.05)");
+      const bar = duelBossPaint(c, "leviathan.bar" + dir, () => {
+        const g = c.createLinearGradient(0, 0, dir * 10, 34);
+        g.addColorStop(0, "rgba(235,250,255,0.95)");
+        g.addColorStop(0.5, "rgba(150,220,240,0.6)");
+        g.addColorStop(1, "rgba(150,220,240,0.05)");
+        return g;
+      });
       c.fillStyle = bar;
       c.beginPath();
       c.moveTo(0, 0);

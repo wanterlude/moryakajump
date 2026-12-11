@@ -76,10 +76,13 @@
     if (defeated) c.rotate(0.06);
     c.scale(breathe, breathe);
 
-    const shade = c.createRadialGradient(0, 34, 12, 0, 44, 124);
-    shade.addColorStop(0, "rgba(18,44,86,0.18)");
-    shade.addColorStop(0.65, "rgba(18,44,86,0.07)");
-    shade.addColorStop(1, "rgba(18,44,86,0)");
+    const shade = duelBossPaint(c, "storm.shade", () => {
+      const g = c.createRadialGradient(0, 34, 12, 0, 44, 124);
+      g.addColorStop(0, "rgba(18,44,86,0.18)");
+      g.addColorStop(0.65, "rgba(18,44,86,0.07)");
+      g.addColorStop(1, "rgba(18,44,86,0)");
+      return g;
+    });
     c.fillStyle = shade;
     c.beginPath();
     c.ellipse(0, 48, 120, 98, 0, 0, Math.PI * 2);
@@ -167,12 +170,15 @@
 
     // Купол.
     c.save();
-    const bodyGrad = c.createRadialGradient(-16, -24, 8, 2, 6, 78);
-    bodyGrad.addColorStop(0, "#cdeeff");
-    bodyGrad.addColorStop(0.24, "#8fd2ea");
-    bodyGrad.addColorStop(0.5, "#4f9fbd");
-    bodyGrad.addColorStop(0.78, "#2b6f92");
-    bodyGrad.addColorStop(1, "#123a58");
+    const bodyGrad = duelBossPaint(c, "storm.bodyGrad", () => {
+      const g = c.createRadialGradient(-16, -24, 8, 2, 6, 78);
+      g.addColorStop(0, "#cdeeff");
+      g.addColorStop(0.24, "#8fd2ea");
+      g.addColorStop(0.5, "#4f9fbd");
+      g.addColorStop(0.78, "#2b6f92");
+      g.addColorStop(1, "#123a58");
+      return g;
+    });
     c.fillStyle = bodyGrad;
     duelBossBodyPath(c);
     c.fill();
@@ -183,14 +189,20 @@
     c.save();
     duelBossBodyPath(c);
     c.clip();
-    const bottomShade = c.createLinearGradient(0, -8, 0, 42);
-    bottomShade.addColorStop(0, "rgba(10,50,80,0)");
-    bottomShade.addColorStop(1, "rgba(8,38,60,0.4)");
+    const bottomShade = duelBossPaint(c, "storm.bottomShade", () => {
+      const g = c.createLinearGradient(0, -8, 0, 42);
+      g.addColorStop(0, "rgba(10,50,80,0)");
+      g.addColorStop(1, "rgba(8,38,60,0.4)");
+      return g;
+    });
     c.fillStyle = bottomShade;
     c.fillRect(-50, -8, 100, 52);
-    const sheen = c.createRadialGradient(-22, -28, 3, -22, -28, 30);
-    sheen.addColorStop(0, "rgba(255,255,255,0.55)");
-    sheen.addColorStop(1, "rgba(255,255,255,0)");
+    const sheen = duelBossPaint(c, "storm.sheen", () => {
+      const g = c.createRadialGradient(-22, -28, 3, -22, -28, 30);
+      g.addColorStop(0, "rgba(255,255,255,0.55)");
+      g.addColorStop(1, "rgba(255,255,255,0)");
+      return g;
+    });
     c.fillStyle = sheen;
     c.beginPath();
     c.ellipse(-22, -28, 26, 18, -0.4, 0, Math.PI * 2);
@@ -228,10 +240,13 @@
       c.restore();
     }
     c.restore();
-    const rim = c.createLinearGradient(-44, -44, 22, 34);
-    rim.addColorStop(0, "rgba(220,250,255,.9)");
-    rim.addColorStop(0.42, "rgba(150,220,255,.3)");
-    rim.addColorStop(1, "rgba(120,160,255,0)");
+    const rim = duelBossPaint(c, "storm.rim", () => {
+      const g = c.createLinearGradient(-44, -44, 22, 34);
+      g.addColorStop(0, "rgba(220,250,255,.9)");
+      g.addColorStop(0.42, "rgba(150,220,255,.3)");
+      g.addColorStop(1, "rgba(120,160,255,0)");
+      return g;
+    });
     c.strokeStyle = rim;
     c.lineWidth = 2.2;
     duelBossBodyPath(c);
