@@ -4150,6 +4150,26 @@
   let fpsCounterStart = null;
   let fpsCounterFrames = 0;
   let fpsCounterLabel = "FPS …";
+  let fpsLowLabel = "";
+  let fpsLastFrame = 0;
+  let fpsSampleIndex = 0;
+  let fpsSampleCount = 0;
+  const fpsHistory = new Float64Array(1000);
+  const fpsSorted = new Float64Array(fpsHistory.length);
+  function updateFpsLows() {
+    // Миллисекунды усредняем до перевода в FPS. Сортируем копию дважды в секунду.
+    fpsSorted.set(fpsHistory);
+    fpsSorted.sort();
+    let low1 = "—", low01 = "—";
+    if (fpsSampleCount >= 100) {
+      const n = Math.round(fpsSampleCount / 100);
+      let total = 0;
+      for (let i = 1; i <= n; i++) total += fpsSorted[fpsSorted.length - i];
+      low1 = Math.round(1000 * n / total);
+    }
+    if (fpsSampleCount === 1000) low01 = Math.round(1000 / fpsSorted[999]);
+    fpsLowLabel = "1% " + low1 + "   ·   0,1% " + low01;
+  }
   function setupFpsCounter() {
     try { fpsCounterEnabled = localStorage.getItem("morjakaFps") === "1"; } catch {}
     const controls = ["sideFpsToggle", "settingsFps"].map(id => document.getElementById(id)).filter(Boolean);
@@ -4168,10 +4188,19 @@
       fpsCounterStart = timestamp;
       fpsCounterFrames = 0;
       fpsCounterLabel = "FPS …";
-    } else {
+      fpsLowLabel = "1% —   ·   0,1% —";
+      fpsHistory.fill(0);
+      fpsSampleIndex = fpsSampleCount = 0;
+      fpsLastFrame = timestamp;
+    } else if (timestamp > fpsLastFrame) {
+      fpsHistory[fpsSampleIndex] = timestamp - fpsLastFrame;
+      fpsSampleIndex = (fpsSampleIndex + 1) % fpsHistory.length;
+      if (fpsSampleCount < fpsHistory.length) fpsSampleCount++;
+      fpsLastFrame = timestamp;
       fpsCounterFrames++;
       const elapsed = timestamp - fpsCounterStart;
       if (elapsed >= 500) {
+        updateFpsLows();
         fpsCounterLabel = "FPS " + Math.round(fpsCounterFrames * 1000 / elapsed);
         fpsCounterStart = timestamp;
         fpsCounterFrames = 0;
@@ -4180,13 +4209,15 @@
     ctx.save();
     ctx.fillStyle = "rgba(8,34,54,.68)";
     ctx.beginPath();
-    ctx.roundRect(11, WORLD_H - 19, 51, 15, 6);
+    ctx.roundRect(11, WORLD_H - 19, 169, 15, 6);
     ctx.fill();
     ctx.font = "bold 10px Arial, sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillStyle = "#effaff";
-    ctx.fillText(fpsCounterLabel, 36.5, WORLD_H - 11);
+    ctx.fillText(fpsCounterLabel, 38, WORLD_H - 11);
+    ctx.fillStyle = "#b9edff";
+    ctx.fillText(fpsLowLabel, 120, WORLD_H - 11);
     ctx.restore();
   }
   var fpsDebugEnabled = (() => {
