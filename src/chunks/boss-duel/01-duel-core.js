@@ -315,7 +315,8 @@
       }
     } else if (kind === "ring") {
       const n = DUEL_RING_COUNT[duelState.level];
-      const gap = Math.random() * Math.PI * 2;
+      const gap = t.gap ?? Math.random() * Math.PI * 2;
+      const first = duelState.bullets.length;
       const radius = 6;
       // Нижняя полуокружность без горизонтальных лучей. Сохраняем исходный шаг и разрыв.
       for (let i = 1; i < n / 2; i++) {
@@ -329,6 +330,33 @@
           r: radius,
           spinRate: 0.09 + (i % 3) * 0.03,
           spin: i * 0.7
+        });
+      }
+      // После отсечения иногда остаётся даже ноль лучей. Дополняем только
+      // этот залп, выбирая свободные направления на высоте Моряки.
+      const shots = duelState.bullets;
+      while (shots.length - first < 3) {
+        const height = DUEL_HIT_Y - by;
+        let best = -Infinity, angle = 0;
+        for (let lane = 0; lane < 9; lane++) {
+          const x = DUEL_W * (lane + 1) / 10;
+          const a = Math.atan2(height, x - bx);
+          let distance = DUEL_W;
+          for (let j = first; j < shots.length; j++) {
+            const b = shots[j];
+            distance = Math.min(distance, Math.abs(x - (bx + height * b.vx / b.vy)));
+          }
+          if (distance < 48) continue;
+          // По возможности оставляем проход со стороны светлой дуги.
+          const offset = Math.abs(duelWrapAngle(a - gap));
+          const score = distance + offset + (offset >= 0.34 ? DUEL_W : 0);
+          if (score > best) {
+            best = score;
+            angle = a;
+          }
+        }
+        duelPushEnemy(bx, by, Math.cos(angle) * speed, Math.sin(angle) * speed, "snowflake", {
+          r: radius, spinRate: 0.12, spin: angle
         });
       }
     } else if (kind === "sweep") {
