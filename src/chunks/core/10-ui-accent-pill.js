@@ -1994,6 +1994,7 @@
     lastFrameTime = 0;
     simAccumMs = 0;
     fpsWindowStart = 0;
+    fpsCounterStart = null;
     fpsPreviousTimestamp = 0;
     fpsIntervals = [];
     fpsWorkSamples = [];
@@ -4145,6 +4146,49 @@
     }
     if (steps === MAX_SIM_STEPS_PER_FRAME) simAccumMs = Math.min(simAccumMs, SIM_STEP_MS);
   }
+  let fpsCounterEnabled = false;
+  let fpsCounterStart = null;
+  let fpsCounterFrames = 0;
+  let fpsCounterLabel = "FPS …";
+  function setupFpsCounter() {
+    try { fpsCounterEnabled = localStorage.getItem("morjakaFps") === "1"; } catch {}
+    const controls = ["sideFpsToggle", "settingsFps"].map(id => document.getElementById(id)).filter(Boolean);
+    for (const control of controls) {
+      control.checked = fpsCounterEnabled;
+      control.addEventListener("change", () => {
+        fpsCounterEnabled = control.checked;
+        fpsCounterStart = null;
+        for (const other of controls) other.checked = fpsCounterEnabled;
+        try { localStorage.setItem("morjakaFps", fpsCounterEnabled ? "1" : "0"); } catch {}
+      });
+    }
+  }
+  function drawFpsCounter(timestamp) {
+    if (fpsCounterStart === null) {
+      fpsCounterStart = timestamp;
+      fpsCounterFrames = 0;
+      fpsCounterLabel = "FPS …";
+    } else {
+      fpsCounterFrames++;
+      const elapsed = timestamp - fpsCounterStart;
+      if (elapsed >= 500) {
+        fpsCounterLabel = "FPS " + Math.round(fpsCounterFrames * 1000 / elapsed);
+        fpsCounterStart = timestamp;
+        fpsCounterFrames = 0;
+      }
+    }
+    ctx.save();
+    ctx.fillStyle = "rgba(8,34,54,.68)";
+    ctx.beginPath();
+    ctx.roundRect(11, WORLD_H - 19, 51, 15, 6);
+    ctx.fill();
+    ctx.font = "bold 10px Arial, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "#effaff";
+    ctx.fillText(fpsCounterLabel, 36.5, WORLD_H - 11);
+    ctx.restore();
+  }
   var fpsDebugEnabled = (() => {
     try {
       return typeof location !== "undefined" && new URLSearchParams(location.search).get("fps") === "1";
@@ -4263,6 +4307,7 @@
       else if (!duelIsActive()) drawPerkOffer();
     }
     runSimulation(frameMs);
+    if (fpsCounterEnabled) drawFpsCounter(timestamp);
     drawFpsDebug(timestamp, frameWorkStartedAt);
     scheduleDraw();
   }
@@ -5007,6 +5052,7 @@
   }
   migrateSchema();
   setupSettings();
+  setupFpsCounter();
   setupSoundSettings();
   setupLeaderboard();
   setupProfile();
