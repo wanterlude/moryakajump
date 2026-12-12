@@ -1,3 +1,18 @@
+  // Статичные контуры боссов разбираем один раз, позы задаём матрицей Canvas.
+  const duelContours = new Map();
+  function duelContourBrush(c) {
+    return function paint(d, fill, stroke, width = 1.5) {
+      let path = duelContours.get(d);
+      if (!path) duelContours.set(d, path = new Path2D(d));
+      c.fillStyle = fill;
+      c.fill(path);
+      if (stroke) {
+        c.strokeStyle = stroke;
+        c.lineWidth = width;
+        c.stroke(path);
+      }
+    };
+  }
   // Градиенты в локальных координатах следуют за трансформацией при заливке.
   const duelBossPaints = new WeakMap();
   function duelBossPaint(c, key, build) {
