@@ -237,6 +237,7 @@ function createSandbox() {
     AudioContext: AudioContextShim,
     webkitAudioContext: AudioContextShim,
     Image: ImageShim,
+    Path2D: class Path2D { constructor(d) { this.svgPath = d; } },
     performance: { now: () => Date.now() - start, timeOrigin: start },
     requestAnimationFrame: () => 1,
     cancelAnimationFrame: () => {},

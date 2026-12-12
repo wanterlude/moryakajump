@@ -161,14 +161,14 @@
   // Контуры одной половины ледяной маски зеркально отражаются вокруг переносицы.
   function duelLeviathanHead(c, t, tension, accent, look, blink, defeated) {
     const charge = defeated ? 1 : Math.min(1, tension * 1.45);
-    const ice = "#d6fbff", edge = "#082942", light = "#66ecff";
+    const ice = "#d6fbff", edge = "rgba(12,49,71,.7)", light = "#9bd8ed";
     const rune = duelState.level ? accent : light;
     const paint = duelContourBrush(c);
     const armor = duelBossPaint(c, "leviathan.armor", () => {
       const g = c.createLinearGradient(0, -46, 0, 29);
-      g.addColorStop(0, "#68dcec");
-      g.addColorStop(.45, "#17729c");
-      g.addColorStop(1, "#092540");
+      g.addColorStop(0, "#a2dbeb");
+      g.addColorStop(.45, "#548eac");
+      g.addColorStop(1, "#23465c");
       return g;
     });
     c.save();
@@ -180,15 +180,15 @@
       c.scale(side, 1);
       // Плавники раскрываются при заряде.
       c.rotate(.06 * Math.sin(t / 22) - charge * .18);
-      paint("M25 -18 L78 -38 Q62 -18 66 -8 L73 -10 Q54 4 57 17 L64 15 L34 36 Z", "#116588", edge);
+      paint("M25 -18 L78 -38 Q62 -18 66 -8 L73 -10 Q54 4 57 17 L64 15 L34 36 Z", "#5285a0", edge);
       paint("M32 -8 L78 -38 L50 -13 Z M32 3 L73 -10 L48 3 Z M32 16 L64 15 L44 24 Z", light);
       paint("M35 -10 L74 -35 L53 -26 Z M33 4 L68 -9 L49 -6 Z", ice);
       c.restore();
       c.save();
       c.scale(side, 1);
-      paint("M13 -34 Q49 -47 58 -83 Q66 -44 32 -21 Z", "#3da8c8", edge, 2);
+      paint("M13 -34 Q49 -47 58 -83 Q66 -44 32 -21 Z", "#7baec5", edge, 2);
       paint("M14 -35 Q49 -47 58 -83 L48 -44 L25 -28 Z", ice);
-      paint("M30 -31 L48 -44 L58 -83 Q56 -48 43 -35 Z", "#83e6f4");
+      paint("M30 -31 L48 -44 L58 -83 Q56 -48 43 -35 Z", "#b4dce8");
       paint("M10 -36 L24 -66 L29 -35 Z", light, edge);
       paint("M10 -36 L24 -66 L20 -37 Z", ice);
       c.restore();
@@ -196,35 +196,35 @@
     // Внутренняя часть пасти растягивается вместе с нижней челюстью.
     c.save();
     c.scale(1, 1 + charge * .65);
-    paint("M-32 6 Q0 -3 32 6 L22 30 Q0 54 -22 30 Z", "#180e2f", edge, 2);
-    paint("M-16 32 Q0 16 16 32 Q0 44 -16 32", "#bc4575");
+    paint("M-32 6 Q0 -3 32 6 L22 30 Q0 54 -22 30 Z", "#283a50", edge, 2);
+    paint("M-16 32 Q0 16 16 32 Q0 44 -16 32", "#b4778a");
     c.restore();
     c.save();
     c.translate(0, charge * 24);
-    paint("M-26 20 L-17 30 Q0 37 17 30 L26 20 L21 39 L0 50 L-21 39 Z", "#277694", edge, 2);
-    paint("M-20 35 L0 40 L20 35 L0 49 Z", "#83dfef");
+    paint("M-26 20 L-17 30 Q0 37 17 30 L26 20 L21 39 L0 50 L-21 39 Z", "#6396ae", edge, 2);
+    paint("M-20 35 L0 40 L20 35 L0 49 Z", "#abd3e4");
     paint("M-18 29 L-15 19 L-10 31 L-6 24 L-3 32 H3 L6 24 L10 31 L15 19 L18 29 Q0 38 -18 29", ice);
     c.restore();
     paint("M0 -51 L28 -37 L42 -18 L34 13 L22 11 L10 19 H-10 L-22 11 L-34 13 L-42 -18 L-28 -37 Z", armor, edge, 2);
     for (const side of [-1, 1]) {
       c.save();
       c.scale(side, 1);
-      paint("M27 -4 L46 -15 L40 4 L49 1 L29 28 L33 12 L21 6 Z", "#5cbad5", edge);
+      paint("M27 -4 L46 -15 L40 4 L49 1 L29 28 L33 12 L21 6 Z", "#83b7ca", edge);
       paint("M28 -1 L46 -15 L36 0 Z M32 10 L49 1 L29 28 Z", ice);
       paint("M7 14 L11 26 L15 13 L21 38 L28 8 Z", "#fcffff", edge, 1);
       paint("M21 36 L22 14 L27 10 Z", "#8fdcea");
       paint("M5 -15 L34 -28 Q35 -5 14 -5 Z", edge);
       if (!blink && !defeated) {
-        paint("M9 -15 L31 -24 Q28 -2 9 -15", "#ffae25");
-        paint("M12 -15 L29 -22 Q25 -8 12 -15", "#fff793");
+        paint("M9 -15 L31 -24 Q28 -2 9 -15", "#e0ad65");
+        paint("M12 -15 L29 -22 Q25 -8 12 -15", "#fff0bd");
         c.fillStyle = "#30162b";
         c.beginPath();
         c.ellipse(21 + side * look * .7, -16, 1.8, 5, .15, 0, Math.PI * 2);
         c.fill();
       }
-      paint("M4 -16 L15 -34 L31 -36 L50 -45 L35 -25 L9 -13 Z", "#71cde7", edge);
+      paint("M4 -16 L15 -34 L31 -36 L50 -45 L35 -25 L9 -13 Z", "#96c9dc", edge);
       paint("M6 -17 L15 -34 L31 -36 L50 -45 L34 -31 L18 -27 Z", ice);
-      paint("M4 -10 L16 0 L31 1 L23 14 L7 18 Z", "#317ca3", edge);
+      paint("M4 -10 L16 0 L31 1 L23 14 L7 18 Z", "#558aa3", edge);
       paint("M12 3 L26 4 L19 10 Z", edge);
       paint("M26 3 L35 7 L28 8 Z", rune);
       c.restore();
@@ -232,7 +232,7 @@
     paint("M0 -61 L13 -36 L6 -16 L14 4 L0 18 L-14 4 L-6 -16 L-13 -36 Z", armor, edge);
     paint("M0 -59 L12 -36 L0 -18 L-12 -36 Z", rune, ice);
     paint("M0 -55 V-23 L-9 -36 Z M0 -14 L0 14 L-11 4 Z", ice);
-    paint("M0 -52 L5 -36 L0 -28 L-5 -36 Z", "#16739a");
+    paint("M0 -52 L5 -36 L0 -28 L-5 -36 Z", "#497e99");
     if (charge > 0 && !defeated) {
       c.globalCompositeOperation = "lighter";
       c.globalAlpha = charge * .8;
@@ -292,6 +292,7 @@
       const u = i / Math.max(1, path.length - 2);
       segs.push({ x: a[0], y: a[1], ang, w: duelLerpWidth(widths, u) });
     }
+    const scalePaint = duelFrostPaint(c, "leviathan.scales", -10, 20, "#568ba7", "#bbddea", "#5087a4");
     const plate = duelContourBrush(c);
     // Пластины перекрываются от хвоста к голове и поворачиваются по касательной.
     for (let s = segs.length - 1; s >= 0; s -= 2) {
@@ -303,14 +304,14 @@
       c.lineJoin = "round";
       c.globalAlpha = Math.max(.22, 1 - Math.max(0, q.y - wl) / 56);
       if (s % 4 === 3 && q.y < wl) {
-        plate("M-12 -7 L-36 19 L-13 12Z", "#64daef", "#092942", 2);
+        plate("M-12 -7 L-36 19 L-13 12Z", "#8ec2d6", "rgba(12,49,71,.44)", 2);
         plate("M-12 -7 L-36 19 L-17 6Z", "#e7ffff");
       }
-      plate("M-20 -13 H20 L20 9 L9 18 L-7 22 L-20 11Z", "#12547b", "#082942", 2);
-      plate("M-19 -9 L-7 -4 L-7 20 L-19 10Z", "#228eb1");
-      plate("M5 -9 L19 -10 L19 8 L8 17 L-6 21Z", "#7ed9f3");
-      plate("M19 3 L19 8 L8 17 L-6 21 L8 13Z", "#e3ffff");
-      plate("M-17 5 L-7 10 L3 6 L-7 16Z", level ? accent : "#63f5ff");
+      plate("M-20 -13 H20 L20 9 L9 18 L-7 22 L-20 11Z", scalePaint, "rgba(10,52,77,.46)", 2);
+      plate("M-19 -9 L-7 -4 L-7 20 L-19 10Z", "#609db8");
+      plate("M5 -9 L19 -10 L19 8 L8 17 L-6 21Z", "rgba(189,225,239,.58)");
+      plate("M19 3 L19 8 L8 17 L-6 21 L8 13Z", "rgba(242,252,255,.62)");
+      plate("M-17 5 L-7 10 L3 6 L-7 16Z", level ? duelHexToRgba(accent, .48) : "#c2edf6");
       c.restore();
     }
     // ---- Всплеск на линии воды ----

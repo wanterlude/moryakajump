@@ -1,3 +1,13 @@
+  // Блики снега, камня и льда в локальных координатах детали.
+  function duelFrostPaint(c, key, top, bottom, highlight, middle, shade) {
+    return duelBossPaint(c, key, () => {
+      const g = c.createLinearGradient(-8, top, 8, bottom);
+      g.addColorStop(0, highlight);
+      g.addColorStop(.52, middle);
+      g.addColorStop(1, shade);
+      return g;
+    });
+  }
   // Статичные контуры боссов разбираем один раз, позы задаём матрицей Canvas.
   const duelContours = new Map();
   function duelContourBrush(c) {
@@ -8,7 +18,7 @@
       c.fill(path);
       if (stroke) {
         c.strokeStyle = stroke;
-        c.lineWidth = width;
+        c.lineWidth = width * .58;
         c.stroke(path);
       }
     };
@@ -310,99 +320,66 @@
 
     c.restore();
   }
-  function duelLerpColor(a, b, t) {
-    const pa = parseInt(a.slice(1), 16);
-    const pb = parseInt(b.slice(1), 16);
-    const ar = pa >> 16 & 255, ag = pa >> 8 & 255, ab = pa & 255;
-    const br = pb >> 16 & 255, bg = pb >> 8 & 255, bb = pb & 255;
-    const r = Math.round(ar + (br - ar) * t);
-    const g = Math.round(ag + (bg - ag) * t);
-    const bl = Math.round(ab + (bb - ab) * t);
-    return `rgb(${r},${g},${bl})`;
-  }
   function duelTelegraphTension() {
     const t = duelState.telegraph;
     if (!t) return 0;
     return duelClamp(1 - t.left / Math.max(1, t.total), 0, 1);
   }
-  // У каждого щупальца меняется только изгиб по X.
-  const duelTentacles = new Map();
+  // Две плавные границы с общей касательной на изгибе.
   function duelTentacle(c, x0, y0, spread, len, width, sway, topColor, bottomColor, suckers) {
-    const N = 12;
-    const key = [x0, y0, spread, len, width, topColor, bottomColor].join("/");
-    let pts = duelTentacles.get(key);
-    if (!pts) {
-      pts = [];
-      for (let i = 0; i <= N; i++) {
-        const t = i / N;
-        const curl = t > 0.7 ? Math.pow((t - 0.7) / 0.3, 2) * len * 0.3 : 0;
-        pts.push({
-          baseX: x0 + spread * (t * t * 30 + t * 12), x: 0, y: y0 + len * t - curl,
-          w: Math.max(2.3, width * (1 - 0.78 * t)), t, color: duelLerpColor(topColor, bottomColor, t)
-        });
-      }
-      duelTentacles.set(key, pts);
-    }
-    for (const p of pts) p.x = p.baseX + sway * p.t * p.t;
-    c.lineCap = "round";
-    c.lineJoin = "round";
-    // Тёмная подложка: держит силуэт щупальца на светлом фоне
-    c.strokeStyle = "rgba(18,70,96,0.3)";
-    for (let i = 0; i < N; i++) {
-      const p = pts[i];
-      const q = pts[i + 1];
-      c.lineWidth = (p.w + q.w) * 0.5 + 2.4;
-      c.beginPath();
-      c.moveTo(p.x, p.y);
-      c.lineTo(q.x, q.y);
-      c.stroke();
-    }
-    for (let i = 0; i < N; i++) {
-      const p = pts[i];
-      const q = pts[i + 1];
-      c.strokeStyle = p.color;
-      c.lineWidth = (p.w + q.w) * 0.5;
-      c.beginPath();
-      c.moveTo(p.x, p.y);
-      c.lineTo(q.x, q.y);
-      c.stroke();
-    }
-    c.strokeStyle = "rgba(255,255,255,0.38)";
-    c.lineWidth = 1.35;
-    c.beginPath();
-    for (let i = 0; i <= N; i++) {
-      const p = pts[i];
-      const x = p.x - p.w * 0.28;
-      if (i === 0) c.moveTo(x, p.y);
-      else c.lineTo(x, p.y);
-    }
-    c.stroke();
-    c.strokeStyle = "rgba(16,72,100,0.16)";
+    const side = spread < 0 ? -1 : 1;
+    const fan = Math.abs(spread);
+    const bend = sway * side;
+    const h = len * .8;
+    const r = width / 2;
+    const x = 26 * fan + bend * .62;
+    const mid = 6 * fan - bend * .45;
+    const tip = x + 10 + 7 * fan + bend * .22;
+    const rise = 8 + 8 * fan - bend * .38;
+    const shade = duelBossPaint(c, "arm." + topColor + len, () => {
+      const g = c.createLinearGradient(0, -6, 0, h);
+      g.addColorStop(0, topColor);
+      g.addColorStop(.24, topColor);
+      g.addColorStop(1, bottomColor);
+      return g;
+    });
+    c.save();
+    c.translate(x0, y0);
+    c.scale(side, 1);
+    c.fillStyle = shade;
+    c.strokeStyle = "rgba(10,52,79,.36)";
     c.lineWidth = 1;
     c.beginPath();
-    for (let i = 0; i <= N; i++) {
-      const p = pts[i];
-      const x = p.x + p.w * 0.3;
-      if (i === 0) c.moveTo(x, p.y);
-      else c.lineTo(x, p.y);
-    }
+    c.moveTo(-r, 0);
+    c.bezierCurveTo(mid - r, h * .38, x - 17, h + r * .38, x, h + r * .38);
+    c.bezierCurveTo(x + 10, h + r * .38, tip + 4, h - rise + 4, tip, h - rise);
+    c.bezierCurveTo(tip - 2, h - rise - 2, x + 8, h - r * .48, x, h - r * .48);
+    c.bezierCurveTo(x - 9, h - r * .48, mid + r, h * .38, r, 0);
+    c.quadraticCurveTo(0, -r * 1.6, -r, 0);
+    c.fill();
     c.stroke();
+    // Влажный блик следует изгибу, сужаясь к концу.
+    c.fillStyle = "rgba(225,250,255,.36)";
+    c.beginPath();
+    c.moveTo(r * .43, 0);
+    c.bezierCurveTo(mid + r * .45, h * .38, x - 10, h - 2, x, h - 2);
+    c.bezierCurveTo(x - 12, h - 2, mid, h * .38, r * .43, 0);
+    c.fill();
     if (suckers) {
-      c.fillStyle = "rgba(226,250,255,0.55)";
-      for (const i of [4, 6, 8]) {
-        const p = pts[i];
+      // Центры присосок на кривой между внутренней и внешней границей.
+      for (let i = 0; i < 5; i++) {
+        const u = .32 + i * .135, v = 1 - u;
+        const sx = 3 * v * v * u * mid + 3 * v * u * u * (x - 13) + u ** 3 * x;
+        const sy = h * (1.14 * v * v * u + 3 * v * u * u + u ** 3);
+        const size = r * (.23 - i * .028);
         c.beginPath();
-        c.ellipse(p.x + p.w * 0.08, p.y, p.w * 0.22, p.w * 0.15, 0, 0, Math.PI * 2);
-        c.fill();
-      }
-      c.fillStyle = "rgba(24,96,130,0.22)";
-      for (const i of [4, 6, 8]) {
-        const p = pts[i];
-        c.beginPath();
-        c.ellipse(p.x + p.w * 0.08, p.y, p.w * 0.1, p.w * 0.07, 0, 0, Math.PI * 2);
-        c.fill();
+        c.ellipse(sx - size * .5, sy, size, size * .76, 0, 0, Math.PI * 2);
+        c.strokeStyle = "rgba(236,253,255,.5)";
+        c.lineWidth = size * .54;
+        c.stroke();
       }
     }
+    c.restore();
   }
   function duelBossBodyPath(c) {
     c.beginPath();

@@ -32,15 +32,17 @@ const SHOTS = [
   { name: "settings", min: 400, setup: (api) => { api.setState("MENU"); api.openSettings(); } },
   { name: "pause", min: 900, setup: (api) => { api.setState("MENU"); api.startGame(); api.setState("PAUSE"); } },
   { name: "game-over", min: 350, setup: (api) => { api.setState("MENU"); api.startGame(); api.setState("GAMEOVER"); } },
-  { name: "duel", min: 1500, setup: (api) => { api.setState("MENU"); api.startGame(); api.duelStart(0, 1, 200); } },
+  { name: "duel", min: 530, setup: (api) => { api.setState("MENU"); api.startGame(); api.duelStart(0, 1, 200); } },
   { name: "train", min: 500, setup: (api) => { api.setState("MENU"); api.startGame(); api.openTrain(); } },
   { name: "frames", min: 1200, setup: (api) => { api.setState("MENU"); api.menuState.tab = "shop"; api.menuState.swipe = -1; api.grantFrames([21]); api.selectFrame(21); } },
   { name: "profile", min: 1200, setup: (api) => { api.setState("MENU"); api.openProfile(); } },
+  { name: "duel-storm", min: 660, setup: (api) => { api.setState("MENU"); api.startGame(); api.duelStart(2, 1, 200); } },
 ];
 
 function formatArg(value) {
   if (typeof value === "number") return Math.round(value * 100) / 100;
   if (value === null || value === undefined) return String(value);
+  if (typeof value.svgPath === "string") return value.svgPath;
   if (typeof value === "object") return "[obj]";
   return String(value).slice(0, 60);
 }

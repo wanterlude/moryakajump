@@ -116,6 +116,41 @@
       duelTentacle(c, spread * 18, 20, spread, 82 + (i % 3) * 9, 13, sway, "#2f6f92", "#123a58", false);
     }
 
+    // Грозовые плавники расходятся во время заряда.
+    const paint = duelContourBrush(c);
+    const fin = duelBossPaint(c, "storm.fin", () => {
+      const g = c.createLinearGradient(28, 12, 72, -28);
+      g.addColorStop(0, "#234561");
+      g.addColorStop(.58, "#5685ad");
+      g.addColorStop(1, "#c2eeff");
+      return g;
+    });
+    for (const side of [-1,1]) {
+      c.save();
+      c.scale(side, 1);
+      c.rotate(.05 * Math.sin(t / 20) - tension * .24);
+      paint("M28 -14 Q56 -15 75 -40 Q73 -15 56 -6 L71 -10 Q60 11 34 19Z", fin, "rgba(182,227,255,.54)", 1);
+      paint("M35 2 Q59 -14 73 -35 Q61 -10 35 6 M33 12 Q58 4 69 -8 Q58 8 33 16", "rgba(209,245,255,.56)");
+      c.restore();
+    }
+    // Передний слой щупалец.
+    for (let i = 0; i < 4; i++) {
+      const spread = (i - 1.5) / 1.6;
+      const sway = Math.sin(t / 34 + i * 1.4) * 9;
+      duelTentacle(
+        c,
+        spread * 29,
+        38,
+        spread * (1 + tension * .25),
+        110 - Math.abs(spread) * 29,
+        22 - Math.abs(spread) * 4,
+        sway,
+        "#476f99",
+        "#1b4f70",
+        i === 1 || i === 2
+      );
+    }
+
     duelStormCrown(c, t, tension, accent);
 
     // Тёмная грозовая мантия: держит силуэт на светлом фоне.
@@ -172,10 +207,10 @@
     c.save();
     const bodyGrad = duelBossPaint(c, "storm.bodyGrad", () => {
       const g = c.createRadialGradient(-16, -24, 8, 2, 6, 78);
-      g.addColorStop(0, "#cdeeff");
-      g.addColorStop(0.24, "#8fd2ea");
-      g.addColorStop(0.5, "#4f9fbd");
-      g.addColorStop(0.78, "#2b6f92");
+      g.addColorStop(0, "#b9d8f6");
+      g.addColorStop(0.24, "#749fc8");
+      g.addColorStop(0.5, "#476f99");
+      g.addColorStop(0.78, "#284e78");
       g.addColorStop(1, "#123a58");
       return g;
     });
@@ -221,7 +256,7 @@
       [[34, -20], [24, -8], [30, 3], [20, 14]],
       [[0, -44], [-6, -34], [2, -26], [-2, -18]]
     ];
-    const count = [0, 1, 2][duelState.level] || 0;
+    const count = tension > .5 ? 3 : 2;
     c.lineCap = "round";
     for (let i = 0; i < count; i++) {
       const path = veins[i];
@@ -332,34 +367,16 @@
       }
     }
 
-    // Передний слой щупалец.
-    for (let i = 0; i < 4; i++) {
-      const spread = (i - 1.5) / 1.6;
-      const sway = Math.sin(t / 34 + i * 1.4) * 9;
-      duelTentacle(
-        c,
-        spread * 24,
-        38,
-        spread * 0.95,
-        94 + (i % 2) * 12,
-        16 - Math.abs(spread) * 4,
-        sway,
-        "#4f9fbd",
-        "#1b4f70",
-        i === 1 || i === 2
-      );
-    }
-
     // Электрические дуги между щупальцами.
     c.save();
     c.globalCompositeOperation = "lighter";
-    c.globalAlpha = 0.22 + 0.22 * Math.abs(Math.sin(t / 26));
+    c.globalAlpha = 0.24 + 0.46 * tension + 0.22 * Math.abs(Math.sin(t / 26));
     c.strokeStyle = "#b6eaff";
     c.lineWidth = 1.2;
     for (let i = 0; i < 3; i++) {
-      const x1 = -24 + i * 16;
-      const y1 = 112 + (i % 2) * 10;
-      const x2 = x1 + 16;
+      const x1 = -36 + i * 24;
+      const y1 = 70 + (i % 2) * 10 + Math.sin(t / 12 + i) * 18;
+      const x2 = x1 + 24;
       const y2 = y1 + 8;
       c.beginPath();
       c.moveTo(x1, y1);

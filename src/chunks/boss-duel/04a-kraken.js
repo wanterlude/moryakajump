@@ -136,11 +136,56 @@
     c.stroke();
     c.restore();
 
-    // Задний слой щупалец
-    for (let i = 0; i < 3; i++) {
-      const spread = (i - 1) * 1.15;
-      const sway = Math.sin(t / 42 + i * 1.7) * 7;
-      duelTentacle(c, spread * 18, 20, spread, 88 + i * 8, 14 - i * 2, sway, "#2f7f9f", "#14587a", false);
+    // Завитки по краям мантии плавно поднимаются при замахе.
+    const paint = duelContourBrush(c);
+    const curl = duelBossPaint(c, "kraken.curl", () => {
+      const g = c.createLinearGradient(0, 0, 0, 54);
+      g.addColorStop(0, "#508eac");
+      g.addColorStop(.58, "#a9e3f3");
+      g.addColorStop(1, "#4183a3");
+      return g;
+    });
+    for (const side of [-1, 1]) {
+      c.save();
+      c.scale(side, 1);
+      c.translate(30, 21);
+      c.rotate(Math.sin(t / 29 + side) * .14 - .6 * tension);
+      paint("M-9 2 C-7 54 46 69 57 29 C65 -2 29 -6 33 16 Q35 23 43 20 Q36 10 45 11 C56 14 46 43 27 33 Q15 27 10 -3Z", curl, "rgba(12,62,92,.42)", 1.2);
+      paint("M-4 5 Q6 60 43 43 Q62 30 53 12 Q54 45 21 38 Q9 31 5 2Z", "rgba(235,252,255,.55)");
+      c.fillStyle = "rgba(246,255,255,.85)";
+      for (let j = 0; j < 4; j++) {
+        c.beginPath();
+        c.arc(12 + j * 10, 46 - (j - 1.8) ** 2 * 2, 2.6 - j * .36, 0, Math.PI * 2);
+        c.fill();
+      }
+      c.restore();
+    }
+
+    // Передние щупальца повторяют завиток, блик и присоски боковых.
+    const front = duelBossPaint(c, "kraken.front", () => {
+      const g = c.createLinearGradient(0, 0, 0, 91);
+      g.addColorStop(0, "#508eac");
+      g.addColorStop(.58, "#a9e3f3");
+      g.addColorStop(1, "#4183a3");
+      return g;
+    });
+    for (let i = 2; i >= 0; i--) {
+      for (const side of [-1, 1]) {
+        c.save();
+        c.scale(side, 1);
+        c.translate(8 + i * 11, 32);
+        const sway = Math.sin(t / 36 + i * 1.3 + side) * .075;
+        c.transform(.9, 0, i * .19 - .025 + sway + tension * i * .035, 1 - i * .16, 0, 0);
+        paint("M-9 0 C-8 39 -12 91 14 92 C38 93 38 59 22 63 Q13 66 19 74 Q20 67 25 71 C31 80 13 90 10 69 C6 44 12 21 9 0Z", front, "rgba(12,62,92,.42)", 1.2);
+        paint("M4 3 C5 36 -5 83 16 87 Q32 88 31 71 Q30 84 19 83 C2 80 12 32 7 3Z", "rgba(235,252,255,.55)");
+        c.fillStyle = "rgba(246,255,255,.85)";
+        for (let j = 0; j < 5; j++) {
+          c.beginPath();
+          c.arc(-3 + j * j * .46, 34 + j * 12, 2.1 - j * .24, 0, Math.PI * 2);
+          c.fill();
+        }
+        c.restore();
+      }
     }
 
     // Крона (позади купола, как ледяная корона)
@@ -260,6 +305,13 @@
     c.fill();
     c.restore();
 
+    for (const side of [-1, 1]) {
+      c.save();
+      c.scale(side, 1);
+      paint("M3 -22 Q16 -43 41 -36 Q36 -25 30 -22 L36 -23 Q17 -23 6 -14Z", "rgba(98,172,205,.57)");
+      paint("M5 -23 Q21 -43 41 -36 Q19 -33 5 -19Z M33 8 L47 -2 L39 13 L25 19Z", "rgba(244,254,255,.8)");
+      c.restore();
+    }
     // Лицо
     const look = duelClamp((duelState.px + DUEL_PLAYER_HALF - duelState.bx) / 150, -1, 1) * 4;
     const blink = !defeated && t % 230 < 8;
@@ -334,24 +386,6 @@
         c.ellipse(0, my, 13, open, 0, 0, Math.PI * 2);
         c.stroke();
       }
-    }
-
-    // Передний слой щупалец
-    for (let i = 0; i < 5; i++) {
-      const spread = (i - 2) / 2;
-      const sway = Math.sin(t / 36 + i * 1.3) * 9 + spread * 3;
-      duelTentacle(
-        c,
-        spread * 26,
-        39,
-        spread * 0.95,
-        96 + (i % 3) * 12,
-        17 - Math.abs(spread) * 4,
-        sway,
-        "#8fdcf2",
-        "#2f7fa4",
-        i === 1 || i === 3
-      );
     }
 
     // Морозный туман под щупальцами
