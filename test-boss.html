@@ -3480,6 +3480,17 @@ var __srcSkins = (() => {
 
 
 
+
+
+
+
+
+
+
+
+
+
+
   // src/fx.ts
   // <<< chunk fx: начало — генерируется из src/chunks/ >>>
   var FX_SPECS = {
@@ -3796,6 +3807,8 @@ var __srcSkins = (() => {
   var DUEL_PLAYER_HALF = 15;
   var DUEL_PAUSE_ZONE = { x: 354, y: 17, w: 24, h: 24 };
   var DUEL_PLAYER_SPEED = 5;
+  const DUEL_MAX_SPEED = DUEL_PLAYER_SPEED * 1.5;
+  const DUEL_SHARD_FADE = 4;
   // Скорострельность игрока намеренно снижена: залп раз в 18 кадров (~3.3 в секунду).
   var DUEL_FIRE_FRAMES = 18;
   var DUEL_PLAYER_SHOT_SPEED = -9;
@@ -3878,7 +3891,7 @@ var __srcSkins = (() => {
   }
   var DUEL_BULLET_SPEED = [2.7, 3.1, 3.5];
   var DUEL_RING_COUNT = [12, 16, 20];
-  const DUEL_BOLT_HAIL_RADIUS = 4.4;
+  const DUEL_SHARD_RADII = { bolt: 4.4, spiral: 5, tide: 5.6, sweep: 5 };
   var DUEL_PHASE_COLORS = ["#4fc3f7", "#ffc247", "#ff5c7a"];
   var duelState = {
     active: false,
@@ -4011,7 +4024,7 @@ var __srcSkins = (() => {
       duelState.px += (input.left ? -1 : 1) * DUEL_PLAYER_SPEED * f;
     } else if (input.targetX !== null) {
       const error = input.targetX - (duelState.px + DUEL_PLAYER_HALF);
-      duelState.px += duelClamp(error * 0.2 * f, -DUEL_PLAYER_SPEED * 1.5 * f, DUEL_PLAYER_SPEED * 1.5 * f);
+      duelState.px += duelClamp(error * 0.2 * f, -DUEL_MAX_SPEED * f, DUEL_MAX_SPEED * f);
     }
     duelState.px = duelClamp(duelState.px, 0, DUEL_W - DUEL_PLAYER_HALF * 2);
   }
@@ -4061,6 +4074,35 @@ var __srcSkins = (() => {
       };
     }
   }
+  function duelRayCanHit(x, y, dx, dy, radius) {
+    const offset = (x - DUEL_W / 2) * dy + (DUEL_HIT_Y - y) * dx;
+    return dy > 0 && Math.abs(offset) <= (DUEL_W / 2 - DUEL_PLAYER_HALF) * dy + radius + DUEL_HIT_RADIUS;
+  }
+  // Только «Волна» движется единым рядом. Биты отмечают уцелевшие осколки.
+  function duelRow(y, speed, gapX) {
+    const row = { kind: "sweep", y, speed, r: DUEL_SHARD_RADII.sweep, wave: true,
+      active: 0, coords: [] };
+    for (let x = 12; x < DUEL_W; x += 26) {
+      if (Math.abs(x - gapX) >= 38) row.active |= 1 << row.coords.length;
+      row.coords.push(x);
+    }
+    return row;
+  }
+  function duelWaveHit(b, cx, cy) {
+    const reach = b.r + DUEL_HIT_RADIUS;
+    const dy = cy - b.y;
+    if (Math.abs(dy) >= reach) return false;
+    for (let i = b.coords.length - 1; i >= 0; i--) {
+      if (!(b.active & (1 << i))) continue;
+      const dx = b.coords[i] - cx;
+      if (dx * dx + dy * dy < reach * reach) {
+        b.active &= ~(1 << i);
+        b.damaged = true;
+        return true;
+      }
+    }
+    return false;
+  }
   function duelFireAttack(t) {
     const speed = DUEL_BULLET_SPEED[duelState.level] * duelSpeedMul(duelState.index);
     const bx = duelState.bx;
@@ -4077,7 +4119,6 @@ var __srcSkins = (() => {
       const n = DUEL_RING_COUNT[duelState.level];
       const gap = Math.random() * Math.PI * 2;
       const radius = 6;
-      const reach = radius + DUEL_HIT_RADIUS;
       // Нижняя полуокружность без горизонтальных лучей. Сохраняем исходный шаг и разрыв.
       for (let i = 1; i < n / 2; i++) {
         const a = i / n * Math.PI * 2;
@@ -4085,8 +4126,7 @@ var __srcSkins = (() => {
         const dx = Math.cos(a);
         const dy = Math.sin(a);
         // Проекция на нормаль к траектории: учитываем и касания у краёв арены.
-        const offset = (bx - DUEL_W / 2) * dy + (DUEL_HIT_Y - by) * dx;
-        if (Math.abs(offset) > (DUEL_W / 2 - DUEL_PLAYER_HALF) * dy + reach) continue;
+        if (!duelRayCanHit(bx, by, dx, dy, radius)) continue;
         duelPushEnemy(bx, by, dx * speed, dy * speed, "snowflake", {
           r: radius,
           spinRate: 0.09 + (i % 3) * 0.03,
@@ -4094,11 +4134,7 @@ var __srcSkins = (() => {
         });
       }
     } else if (kind === "sweep") {
-      const y = by + DUEL_BOSS_HALF + 16;
-      for (let x = 12; x < DUEL_W; x += 26) {
-        if (Math.abs(x - t.gapX) < 38) continue;
-        duelPushEnemy(x, y, 0, speed * 1.12, "shard", { r: 5, spin: Math.PI, spinRate: 0.05 });
-      }
+      duelState.bullets.push(duelRow(by + DUEL_BOSS_HALF + 16, speed * 1.12, t.gapX));
     } else if (kind === "shards") {
       const cols = [t.aimX, t.cols[1], t.cols[2], (t.aimX + t.cols[1]) % DUEL_W];
       for (let i = 0; i < cols.length; i++) {
@@ -4132,8 +4168,10 @@ var __srcSkins = (() => {
       for (let w = 0; w < waves; w++) {
         for (let i = 0; i < arms; i++) {
           const a = base + w * 0.32 + i / arms * Math.PI * 2;
-          duelPushEnemy(bx, by, Math.cos(a) * speed * 0.94, Math.sin(a) * speed * 0.94, "shard", {
-            r: 5,
+          const dx = Math.cos(a), dy = Math.sin(a);
+          if (!duelRayCanHit(bx, by, dx, dy, DUEL_SHARD_RADII.spiral)) continue;
+          duelPushEnemy(bx, by, dx * speed * 0.94, dy * speed * 0.94, "shard", {
+            sprite: "spiral", angle: Math.atan2(dy, dx) - Math.PI / 2, r: DUEL_SHARD_RADII.spiral,
             delay: w * 10,
             spin: a,
             spinRate: 0.05
@@ -4199,7 +4237,7 @@ var __srcSkins = (() => {
         const x = duelClamp(cols[i], 24, DUEL_W - 24);
         for (let y = -12; y < DUEL_PLAYER_Y - 40; y += 30) {
           duelPushEnemy(x, y, 0, speed * 2.3, "hail", {
-            lightning: true, r: DUEL_BOLT_HAIL_RADIUS, delay: Math.max(0, (y + 12) * 0.02), spin: Math.PI, spinRate: 0.1
+            sprite: "bolt", r: DUEL_SHARD_RADII.bolt, delay: Math.max(0, (y + 12) * 0.02), spin: Math.PI, spinRate: 0.1
           });
         }
       }
@@ -4216,7 +4254,7 @@ var __srcSkins = (() => {
         for (let x = 10; x < DUEL_W; x += 22) {
           if (Math.abs(x - t.gapX) < 42) continue;
           duelPushEnemy(x, y0 + w * 30, 0, speed * 1.25, "shard", {
-            r: 5.6, delay: w * 8 + (x % 2), spin: Math.PI, spinRate: 0.05
+            sprite: "tide", r: DUEL_SHARD_RADII.tide, delay: w * 8 + (x % 2), spin: Math.PI, spinRate: 0.05
           });
         }
       }
@@ -4242,6 +4280,17 @@ var __srcSkins = (() => {
     if (v < -Math.PI) v += Math.PI * 2;
     return v;
   }
+  // Только прямолинейные осколки, летящие вниз. До последнего возможного
+  // касания Моряка может двигаться с максимальной скоростью в любую сторону.
+  function duelShardReachable(b, cx) {
+    const r = DUEL_HIT_RADIUS + b.r;
+    const dy = DUEL_HIT_Y - b.y;
+    if (dy < -r) return false;
+    const time = (dy + r) / b.vy;
+    // Учитываем смещение наклонного луча на всей высоте зоны попадания.
+    const offset = b.x - cx + b.vx * dy / b.vy;
+    return Math.abs(offset) <= DUEL_MAX_SPEED * time + r * (1 + Math.abs(b.vx) / b.vy);
+  }
   function duelStepBullets(f) {
     const list = duelState.bullets;
     const cx = duelState.px + DUEL_PLAYER_HALF;
@@ -4251,6 +4300,13 @@ var __srcSkins = (() => {
       b.age = (b.age || 0) + f;
       if (b.delay > 0) {
         b.delay -= f;
+        if (b.delay <= 0 && (b.sprite === "spiral" || b.sprite === "tide") &&
+            !duelShardReachable(b, cx)) list.splice(i, 1);
+        continue;
+      }
+      if (b.wave) {
+        b.y += b.speed * f;
+        if (!b.active || b.y > DUEL_H + 32) list.splice(i, 1);
         continue;
       }
       if (b.grav) b.vy += b.grav * f;
@@ -4264,6 +4320,19 @@ var __srcSkins = (() => {
       }
       b.x += b.vx * f;
       b.y += b.vy * f;
+      if (b.sprite === "spiral" || b.sprite === "tide") {
+        if (b.fade != null) {
+          b.fade -= f;
+          if (b.fade <= 0) list.splice(i, 1);
+          continue;
+        }
+        if (!duelShardReachable(b, cx)) {
+          // Новые пропускаем сразу, уже видимые плавно гасим.
+          if (b.age === f) list.splice(i, 1);
+          else b.fade = DUEL_SHARD_FADE;
+          continue;
+        }
+      }
       if (b.wobble && b.kind === "snowball") {
         b.x += Math.sin((b.age + b.wobble * 20) / 7) * 0.3 * f;
       }
@@ -4312,9 +4381,9 @@ var __srcSkins = (() => {
       if (duelState.invuln > 0) continue;
       const dx = b.x - cx;
       const dy = b.y - cy;
-      if (dx * dx + dy * dy < (b.r + DUEL_HIT_RADIUS) * (b.r + DUEL_HIT_RADIUS)) {
+      if (b.wave ? duelWaveHit(b, cx, cy) : dx * dx + dy * dy < (b.r + DUEL_HIT_RADIUS) * (b.r + DUEL_HIT_RADIUS)) {
         const kind = b.kind;
-        list.splice(i, 1);
+        if (!b.wave) list.splice(i, 1);
         duelState.invuln = DUEL_INVULN_FRAMES;
         if (duelState.shield > 0) {
           duelState.shield -= 1;
@@ -6062,59 +6131,76 @@ var __srcSkins = (() => {
     c.restore();
   }
   var duelBackdropCache = {};
-  let duelStormWarmupPending = false;
-  function duelPrepareStormBackdrop() {
-    if (duelBackdropCache.storm || duelStormWarmupPending) return;
-    duelStormWarmupPending = true;
-    const idle = (task) => {
-      if (typeof requestIdleCallback === "function") requestIdleCallback(task, { timeout: 350 });
-      else setTimeout(task, 0);
-    };
-    idle(() => {
-      if (!duelBackdropCanvas) duelBackdropCanvas = duelBuildBackdrop();
-      idle(() => {
-        try {
-          duelBackdropFor("storm");
-          duelGlowSprite(DUEL_ATTACK_COLORS.bolt);
-          duelGlowSprite("#9fe8ff");
-          idle(duelWarmStormRaster);
-        } finally {
-          duelStormWarmupPending = false;
-        }
-      });
-    });
-  }
-  function duelWarmStormRaster() {
-    if (duelState.active || typeof createImageBitmap !== "function") return;
+  // Подготовка только в меню и во время предупреждения, когда физика уже на паузе.
+  function duelPrepareArenas() {
+    const tasks = [];
+    const enqueue = (run, boss = -1) => tasks.push({ run, boss });
+    enqueue(() => { if (!duelBackdropCanvas) duelBackdropCanvas = duelBuildBackdrop(); });
     const surface = document.createElement("canvas");
-    surface.width = DUEL_W * RENDER_SCALE;
-    surface.height = DUEL_H * RENDER_SCALE;
     const c = surface.getContext("2d");
     if (!c) return;
-    c.scale(RENDER_SCALE, RENDER_SCALE);
-    const live = duelState;
-    const hp = DUEL_BOSS_HP[2];
-    duelState = {
-      ...live, active: true, index: 2, bossKind: "storm", arena: "storm",
-      frame: 17, level: 1, bhp: hp, bmax: hp, lives: 5, shield: 0,
-      flash: 0, invuln: 0, over: false, particles: [],
-      telegraph: { kind: "shards", attack: "bolt", left: 30, total: 42, aimX: 200, cols: [200, 110, 298] },
-      bullets: [{ kind: "hail", lightning: true, x: 200, y: 240, vx: 0, vy: 1, r: DUEL_BOLT_HAIL_RADIUS }]
+    const schedule = () => {
+      if (!tasks.length) {
+        surface.width = surface.height = 1;
+        return;
+      }
+      if (typeof requestIdleCallback === "function") requestIdleCallback(step, { timeout: 50 });
+      else setTimeout(step, 32);
     };
-    try {
-      duelDraw(c);
-      // Кольцо и снежинки используют общий рендер у всех боссов с этой атакой.
-      duelState.telegraph = {
-        kind: "ring", attack: "ring", left: 30, total: DUEL_TELEGRAPH_FRAMES.ring, gap: 1
-      };
-      duelDrawTelegraph(c);
-      duelState.bullets = [{ kind: "snowflake", x: 200, y: 240, vx: 0, vy: 1, r: 6 }];
+    const step = () => {
+      const warning = currentState === STATE.PLAYING && bossState.phase === "warn";
+      const target = warning ? duelBossIndexClamp(bossState.index, DUEL_BOSS_DEFS.length) : -1;
+      const next = tasks.findIndex(task => !warning || task.boss < 0 || task.boss === target);
+      if (duelState.active || document.hidden || next < 0 || (!warning && currentState !== STATE.MENU)) {
+        setTimeout(schedule, 200);
+        return;
+      }
+      const live = duelState;
+      try {
+        if (surface.width !== DUEL_W * RENDER_SCALE || surface.height !== DUEL_H * RENDER_SCALE) {
+          surface.width = DUEL_W * RENDER_SCALE;
+          surface.height = DUEL_H * RENDER_SCALE;
+          c.scale(RENDER_SCALE, RENDER_SCALE);
+        }
+        duelState = { ...live, active: true, frame: 17, level: 1, lives: 5, shield: 0,
+          flash: 0, invuln: 0, over: false, particles: [], bullets: [], telegraph: null };
+        tasks.splice(next, 1)[0].run();
+      } finally {
+        duelState = live;
+      }
+      // Отправляем команды растеризации, не копируя пиксели на CPU.
+      if (typeof createImageBitmap === "function") {
+        createImageBitmap(surface).then(bitmap => bitmap.close(), () => {}).then(schedule);
+      } else schedule();
+    };
+    DUEL_BOSS_DEFS.forEach((def, index) => enqueue(() => {
+      c.drawImage(duelBackdropFor(def.arena), 0, 0);
+    }, index));
+    const attacks = Object.keys(DUEL_ATTACK_COLORS);
+    for (let i = 0; i < attacks.length; i += 3) enqueue(() => {
+      for (const attack of attacks.slice(i, i + 3)) {
+        duelState.telegraph = { attack, kind: DUEL_TELEGRAPH_VIEW[attack] || attack,
+          left: 18, total: 42, tick: 24, aimX: 200, gapX: 180, gap: 1, side: 1, cols: [200, 110, 298] };
+        duelDrawTelegraph(c);
+        if (DUEL_SHARD_RADII[attack] && attack !== "sweep") {
+          duelState.bullets = [{ kind: "shard", sprite: attack, angle: 0, x: 200, y: 240 }];
+          duelDrawBullets(c);
+        }
+      }
+    });
+    enqueue(() => {
+      for (const color of DUEL_PHASE_COLORS) duelGlowSprite(color);
+      duelGlowSprite("#8fe8ff");
+      duelState.bullets = ["snowflake", "snowball", "seeker", "spike", "shard", "hail"].map(
+        (kind, i) => ({ kind, x: 50 + 55 * i, y: 240, vx: 0, vy: 1, r: 6, age: 1, spin: 0 }));
       duelDrawBullets(c);
-    } finally {
-      duelState = live;
-    }
-    // Снимок заставляет браузер выполнить команды вне первого видимого кадра.
-    createImageBitmap(surface).then((bitmap) => bitmap.close(), () => {});
+    });
+    DUEL_BOSS_DEFS.forEach((def, index) => enqueue(() => {
+      const hp = DUEL_BOSS_HP[index];
+      Object.assign(duelState, { index, bossKind: def.kind, arena: def.arena, bhp: hp, bmax: hp });
+      duelDraw(c);
+    }, index));
+    schedule();
   }
   function duelBackdropFor(arena) {
     const key = arena || "shore";
@@ -6466,9 +6552,12 @@ var __srcSkins = (() => {
     const pulse = 0.5 + 0.5 * Math.sin(frame / 3.4);
     const progress = duelClamp(1 - t.left / Math.max(1, t.total), 0, 1);
     const attackKind = t.attack || t.kind;
-    if (attackKind === "bolt" && !t.boltPaintReady && progress >= 0.5) {
-      duelBoltSprites();
-      t.boltPaintReady = true;
+    if (DUEL_SHARD_RADII[attackKind] && !t.shardPaintReady && progress >= 0.5) {
+      const art = duelShardSprites(attackKind);
+      if (attackKind === "sweep") {
+        duelWaveStrip(duelRow(0, 0, t.gapX), art);
+      }
+      t.shardPaintReady = true;
     }
     const accent = DUEL_ATTACK_COLORS[attackKind] || "#8ad8ff";
     const bx = duelState.bx;
@@ -8408,11 +8497,13 @@ var __srcSkins = (() => {
     c.save();
     c.translate(x, y);
     c.rotate(ang + sway);
-    const g = c.createLinearGradient(0, 0, 0, len);
-    g.addColorStop(0, duelHexToRgba(color, alpha));
-    g.addColorStop(0.62, duelHexToRgba(color, alpha * 0.45));
-    g.addColorStop(1, duelHexToRgba(color, 0.04));
-    c.fillStyle = g;
+    c.fillStyle = duelBossPaint(c, "fin." + len + color + alpha, () => {
+      const g = c.createLinearGradient(0, 0, 0, len);
+      g.addColorStop(0, duelHexToRgba(color, alpha));
+      g.addColorStop(0.62, duelHexToRgba(color, alpha * 0.45));
+      g.addColorStop(1, duelHexToRgba(color, 0.04));
+      return g;
+    });
     c.beginPath();
     c.moveTo(0, 0);
     c.quadraticCurveTo(span * 0.9, len * 0.45, span * 0.8, len);
@@ -8441,12 +8532,14 @@ var __srcSkins = (() => {
     c.translate(x, y);
     c.rotate(lean);
     const tipY = -h;
-    const grad = c.createLinearGradient(0, tipY, w * 0.5, 0);
-    grad.addColorStop(0, "#ffffff");
-    grad.addColorStop(0.4, "#d6f6ff");
-    grad.addColorStop(0.78, "#8ecfe8");
-    grad.addColorStop(1, "#4d93b4");
-    c.fillStyle = grad;
+    c.fillStyle = duelBossPaint(c, "crystal." + h + "." + w, () => {
+      const grad = c.createLinearGradient(0, tipY, w * 0.5, 0);
+      grad.addColorStop(0, "#ffffff");
+      grad.addColorStop(0.4, "#d6f6ff");
+      grad.addColorStop(0.78, "#8ecfe8");
+      grad.addColorStop(1, "#4d93b4");
+      return grad;
+    });
     c.beginPath();
     c.moveTo(-w / 2, 0);
     c.lineTo(0, tipY);
@@ -8929,12 +9022,15 @@ var __srcSkins = (() => {
       c.rotate(q.ang + Math.PI / 2);
       c.globalAlpha = fade;
       const len = q.w * 1.5;
-      const bgrad = c.createLinearGradient(-q.w / 2, 0, q.w / 2, 0);
-      bgrad.addColorStop(0, "#e6fbff");
-      bgrad.addColorStop(0.26, "#a5daec");
-      bgrad.addColorStop(0.62, "#66b1cf");
-      bgrad.addColorStop(1, "#2e789e");
-      c.fillStyle = bgrad;
+      // Ширина каждого сегмента постоянна, волна меняет только положение и угол.
+      c.fillStyle = duelBossPaint(c, "leviathan.segment." + s, () => {
+        const g = c.createLinearGradient(-q.w / 2, 0, q.w / 2, 0);
+        g.addColorStop(0, "#e6fbff");
+        g.addColorStop(0.26, "#a5daec");
+        g.addColorStop(0.62, "#66b1cf");
+        g.addColorStop(1, "#2e789e");
+        return g;
+      });
       c.beginPath();
       c.ellipse(0, 0, q.w / 2, len / 2, 0, 0, Math.PI * 2);
       c.fill();
@@ -9165,52 +9261,125 @@ var __srcSkins = (() => {
     c.shadowBlur = 3;
     c.shadowOffsetY = 1;
   }
-  // Осколки «Молнии» летят строго вниз. След складывается с фоном,
-  // а корпус перекрывает его, поэтому сохраняем два отдельных слоя.
-  const duelBoltLayers = new Map();
-  function duelBoltSprites() {
+  // У каждой массовой атаки один размер осколка. След и корпус накладываются
+  // по-разному, поэтому храним два слоя в исходном разрешении игры.
+  const duelShardLayers = new Map();
+  function duelShardSprites(attack) {
     const scale = RENDER_SCALE;
-    if (duelBoltLayers.has(scale)) return duelBoltLayers.get(scale);
+    const key = attack + scale;
+    if (duelShardLayers.has(key)) return duelShardLayers.get(key);
+    const kind = attack === "bolt" ? "hail" : "shard";
+    const radius = DUEL_SHARD_RADII[attack];
+    const x = Math.ceil(radius * 2.6) + 10;
+    const y = Math.ceil(radius * (kind === "hail" ? 1.7 : 1.95) * 2.6) + 12;
+    const width = x * 2;
+    const height = y + x;
     const layer = () => {
       const cv = document.createElement("canvas");
-      cv.width = 44 * scale;
-      cv.height = 54 * scale;
+      cv.width = width * scale;
+      cv.height = height * scale;
       const c = cv.getContext("2d");
       c.scale(scale, scale);
-      c.translate(22, 32);
+      c.translate(x, y);
       c.rotate(Math.PI / 2);
       duelBulletShadow(c);
       return c;
     };
     const glow = layer();
     const body = layer();
-    duelPaintShard(glow, body, "hail", DUEL_BOLT_HAIL_RADIUS);
-    const sprites = { glow: glow.canvas, body: body.canvas };
-    duelBoltLayers.set(scale, sprites);
+    duelPaintShard(glow, body, kind, radius);
+    const sprites = { glow: glow.canvas, body: body.canvas, x, y, width, height };
+    duelShardLayers.set(key, sprites);
     return sprites;
+  }
+  // Собираем «Волну» из исходных осколков, сохраняя режим наложения каждого слоя.
+  const duelWaveLayers = {};
+  function duelWaveStrip(b, art) {
+    const strip = duelWaveLayers;
+    if (strip.scale === RENDER_SCALE && strip.mask === b.active) return strip;
+    strip.mask = b.active;
+    strip.scale = RENDER_SCALE;
+    strip.width = DUEL_W + art.width;
+    for (const layer of ["glow", "body"]) {
+      const cv = strip[layer] || document.createElement("canvas");
+      if (cv.width !== strip.width * strip.scale) cv.width = strip.width * strip.scale;
+      if (cv.height !== art.height * strip.scale) cv.height = art.height * strip.scale;
+      const ctx = cv.getContext("2d");
+      ctx.setTransform(strip.scale, 0, 0, strip.scale, 0, 0);
+      ctx.clearRect(0, 0, strip.width, art.height);
+      if (layer === "glow") ctx.globalCompositeOperation = "lighter";
+      for (let i = 0; i < b.coords.length; i++) {
+        if (b.active & (1 << i)) ctx.drawImage(art[layer], b.coords[i], 0, art.width, art.height);
+      }
+      strip[layer] = cv;
+    }
+    return strip;
+  }
+  function duelDrawWave(c, b) {
+    const art = duelShardSprites(b.kind);
+    const strip = !b.damaged && duelWaveStrip(b, art);
+    c.save();
+    c.shadowColor = "transparent";
+    if (!b.damaged) {
+      c.globalCompositeOperation = "lighter";
+      c.drawImage(strip.glow, -art.x, b.y - art.y, strip.width, art.height);
+      c.globalCompositeOperation = "source-over";
+      c.drawImage(strip.body, -art.x, b.y - art.y, strip.width, art.height);
+    } else {
+      for (let i = 0; i < b.coords.length; i++) {
+        if (b.active & (1 << i)) duelDrawShardLayers(c, art, b.coords[i] - art.x, b.y - art.y);
+      }
+    }
+    c.restore();
+  }
+  function duelDrawShardLayers(c, art, x, y) {
+    c.globalCompositeOperation = "lighter";
+    c.drawImage(art.glow, x, y, art.width, art.height);
+    c.globalCompositeOperation = "source-over";
+    c.drawImage(art.body, x, y, art.width, art.height);
   }
   function duelDrawBullets(c) {
     c.save();
     duelBulletShadow(c);
-    let boltSprites;
+    let lastSprite, art;
     for (const b of duelState.bullets) {
       if (b.delay > 0) continue;
       const kind = b.kind || "shard";
-      // Залп молнии начинается выше экрана. Оставляем запас на ореол и тень.
+      if (b.sprite) {
+        if (!lastSprite) {
+          c.save();
+          c.shadowColor = "transparent";
+        }
+        if (lastSprite !== b.sprite) {
+          lastSprite = b.sprite;
+          art = duelShardSprites(lastSprite);
+        }
+        if (b.fade != null) c.globalAlpha = b.fade / DUEL_SHARD_FADE;
+        if (b.sprite === "spiral") {
+          c.save();
+          c.translate(b.x, b.y);
+          c.rotate(b.angle);
+          duelDrawShardLayers(c, art, -art.x, -art.y);
+          c.restore();
+        } else if (b.y - art.y < DUEL_H && b.y + art.height - art.y > 0) {
+          // Вертикальные осколки не требуют смены матрицы для каждой точки.
+          duelDrawShardLayers(c, art, b.x - art.x, b.y - art.y);
+        }
+        if (b.fade != null) c.globalAlpha = 1;
+        continue;
+      }
+      if (lastSprite) {
+        c.restore();
+        lastSprite = null;
+      }
+      // Запас на ореол и тень града.
       if (kind === "hail") {
         const margin = b.r * 4.5 + 12;
         if (b.y < -margin || b.y > DUEL_H + margin ||
             b.x < -margin || b.x > DUEL_W + margin) continue;
       }
-      if (b.lightning) {
-        if (!boltSprites) boltSprites = duelBoltSprites();
-        c.save();
-        c.shadowColor = "transparent";
-        c.globalCompositeOperation = "lighter";
-        c.drawImage(boltSprites.glow, b.x - 22, b.y - 32, 44, 54);
-        c.globalCompositeOperation = "source-over";
-        c.drawImage(boltSprites.body, b.x - 22, b.y - 32, 44, 54);
-        c.restore();
+      if (b.wave) {
+        duelDrawWave(c, b);
         continue;
       }
       const ang = Math.atan2(b.vy, b.vx);
@@ -9392,6 +9561,7 @@ var __srcSkins = (() => {
       duelPaintShard(c, c, kind, b.r);
       c.restore();
     }
+    if (lastSprite) c.restore();
     c.restore();
   }
   function duelDrawPlayer(c) {
@@ -12443,7 +12613,7 @@ var __srcSkins = (() => {
     ctx.restore();
   }
   // Версия игры: показывается в правом нижнем углу главного меню.
-  var GAME_VERSION = "1.0.86";
+  var GAME_VERSION = "1.0.87";
   var MENU = {
     padX: 20,
     titleY: 20,
@@ -21449,7 +21619,7 @@ var __srcSkins = (() => {
   loadVibration();
   loadVolume();
   // <<< chunk core: конец >>>
-  duelPrepareStormBackdrop();
+  duelPrepareArenas();
   setTimeout(maybeShowTutorial, 500);
   window.__TEST_BUILD = true;
   window.__testBoss = (index, livesCount) => {

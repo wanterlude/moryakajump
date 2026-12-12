@@ -32,11 +32,13 @@
     c.save();
     c.translate(x, y);
     c.rotate(ang + sway);
-    const g = c.createLinearGradient(0, 0, 0, len);
-    g.addColorStop(0, duelHexToRgba(color, alpha));
-    g.addColorStop(0.62, duelHexToRgba(color, alpha * 0.45));
-    g.addColorStop(1, duelHexToRgba(color, 0.04));
-    c.fillStyle = g;
+    c.fillStyle = duelBossPaint(c, "fin." + len + color + alpha, () => {
+      const g = c.createLinearGradient(0, 0, 0, len);
+      g.addColorStop(0, duelHexToRgba(color, alpha));
+      g.addColorStop(0.62, duelHexToRgba(color, alpha * 0.45));
+      g.addColorStop(1, duelHexToRgba(color, 0.04));
+      return g;
+    });
     c.beginPath();
     c.moveTo(0, 0);
     c.quadraticCurveTo(span * 0.9, len * 0.45, span * 0.8, len);
@@ -65,12 +67,14 @@
     c.translate(x, y);
     c.rotate(lean);
     const tipY = -h;
-    const grad = c.createLinearGradient(0, tipY, w * 0.5, 0);
-    grad.addColorStop(0, "#ffffff");
-    grad.addColorStop(0.4, "#d6f6ff");
-    grad.addColorStop(0.78, "#8ecfe8");
-    grad.addColorStop(1, "#4d93b4");
-    c.fillStyle = grad;
+    c.fillStyle = duelBossPaint(c, "crystal." + h + "." + w, () => {
+      const grad = c.createLinearGradient(0, tipY, w * 0.5, 0);
+      grad.addColorStop(0, "#ffffff");
+      grad.addColorStop(0.4, "#d6f6ff");
+      grad.addColorStop(0.78, "#8ecfe8");
+      grad.addColorStop(1, "#4d93b4");
+      return grad;
+    });
     c.beginPath();
     c.moveTo(-w / 2, 0);
     c.lineTo(0, tipY);
@@ -553,12 +557,15 @@
       c.rotate(q.ang + Math.PI / 2);
       c.globalAlpha = fade;
       const len = q.w * 1.5;
-      const bgrad = c.createLinearGradient(-q.w / 2, 0, q.w / 2, 0);
-      bgrad.addColorStop(0, "#e6fbff");
-      bgrad.addColorStop(0.26, "#a5daec");
-      bgrad.addColorStop(0.62, "#66b1cf");
-      bgrad.addColorStop(1, "#2e789e");
-      c.fillStyle = bgrad;
+      // Ширина каждого сегмента постоянна, волна меняет только положение и угол.
+      c.fillStyle = duelBossPaint(c, "leviathan.segment." + s, () => {
+        const g = c.createLinearGradient(-q.w / 2, 0, q.w / 2, 0);
+        g.addColorStop(0, "#e6fbff");
+        g.addColorStop(0.26, "#a5daec");
+        g.addColorStop(0.62, "#66b1cf");
+        g.addColorStop(1, "#2e789e");
+        return g;
+      });
       c.beginPath();
       c.ellipse(0, 0, q.w / 2, len / 2, 0, 0, Math.PI * 2);
       c.fill();

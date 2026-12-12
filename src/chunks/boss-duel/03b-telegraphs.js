@@ -1,57 +1,74 @@
   var duelBackdropCache = {};
-  let duelStormWarmupPending = false;
-  function duelPrepareStormBackdrop() {
-    if (duelBackdropCache.storm || duelStormWarmupPending) return;
-    duelStormWarmupPending = true;
-    const idle = (task) => {
-      if (typeof requestIdleCallback === "function") requestIdleCallback(task, { timeout: 350 });
-      else setTimeout(task, 0);
-    };
-    idle(() => {
-      if (!duelBackdropCanvas) duelBackdropCanvas = duelBuildBackdrop();
-      idle(() => {
-        try {
-          duelBackdropFor("storm");
-          duelGlowSprite(DUEL_ATTACK_COLORS.bolt);
-          duelGlowSprite("#9fe8ff");
-          idle(duelWarmStormRaster);
-        } finally {
-          duelStormWarmupPending = false;
-        }
-      });
-    });
-  }
-  function duelWarmStormRaster() {
-    if (duelState.active || typeof createImageBitmap !== "function") return;
+  // Подготовка только в меню и во время предупреждения, когда физика уже на паузе.
+  function duelPrepareArenas() {
+    const tasks = [];
+    const enqueue = (run, boss = -1) => tasks.push({ run, boss });
+    enqueue(() => { if (!duelBackdropCanvas) duelBackdropCanvas = duelBuildBackdrop(); });
     const surface = document.createElement("canvas");
-    surface.width = DUEL_W * RENDER_SCALE;
-    surface.height = DUEL_H * RENDER_SCALE;
     const c = surface.getContext("2d");
     if (!c) return;
-    c.scale(RENDER_SCALE, RENDER_SCALE);
-    const live = duelState;
-    const hp = DUEL_BOSS_HP[2];
-    duelState = {
-      ...live, active: true, index: 2, bossKind: "storm", arena: "storm",
-      frame: 17, level: 1, bhp: hp, bmax: hp, lives: 5, shield: 0,
-      flash: 0, invuln: 0, over: false, particles: [],
-      telegraph: { kind: "shards", attack: "bolt", left: 30, total: 42, aimX: 200, cols: [200, 110, 298] },
-      bullets: [{ kind: "hail", lightning: true, x: 200, y: 240, vx: 0, vy: 1, r: DUEL_BOLT_HAIL_RADIUS }]
+    const schedule = () => {
+      if (!tasks.length) {
+        surface.width = surface.height = 1;
+        return;
+      }
+      if (typeof requestIdleCallback === "function") requestIdleCallback(step, { timeout: 50 });
+      else setTimeout(step, 32);
     };
-    try {
-      duelDraw(c);
-      // Кольцо и снежинки используют общий рендер у всех боссов с этой атакой.
-      duelState.telegraph = {
-        kind: "ring", attack: "ring", left: 30, total: DUEL_TELEGRAPH_FRAMES.ring, gap: 1
-      };
-      duelDrawTelegraph(c);
-      duelState.bullets = [{ kind: "snowflake", x: 200, y: 240, vx: 0, vy: 1, r: 6 }];
+    const step = () => {
+      const warning = currentState === STATE.PLAYING && bossState.phase === "warn";
+      const target = warning ? duelBossIndexClamp(bossState.index, DUEL_BOSS_DEFS.length) : -1;
+      const next = tasks.findIndex(task => !warning || task.boss < 0 || task.boss === target);
+      if (duelState.active || document.hidden || next < 0 || (!warning && currentState !== STATE.MENU)) {
+        setTimeout(schedule, 200);
+        return;
+      }
+      const live = duelState;
+      try {
+        if (surface.width !== DUEL_W * RENDER_SCALE || surface.height !== DUEL_H * RENDER_SCALE) {
+          surface.width = DUEL_W * RENDER_SCALE;
+          surface.height = DUEL_H * RENDER_SCALE;
+          c.scale(RENDER_SCALE, RENDER_SCALE);
+        }
+        duelState = { ...live, active: true, frame: 17, level: 1, lives: 5, shield: 0,
+          flash: 0, invuln: 0, over: false, particles: [], bullets: [], telegraph: null };
+        tasks.splice(next, 1)[0].run();
+      } finally {
+        duelState = live;
+      }
+      // Отправляем команды растеризации, не копируя пиксели на CPU.
+      if (typeof createImageBitmap === "function") {
+        createImageBitmap(surface).then(bitmap => bitmap.close(), () => {}).then(schedule);
+      } else schedule();
+    };
+    DUEL_BOSS_DEFS.forEach((def, index) => enqueue(() => {
+      c.drawImage(duelBackdropFor(def.arena), 0, 0);
+    }, index));
+    const attacks = Object.keys(DUEL_ATTACK_COLORS);
+    for (let i = 0; i < attacks.length; i += 3) enqueue(() => {
+      for (const attack of attacks.slice(i, i + 3)) {
+        duelState.telegraph = { attack, kind: DUEL_TELEGRAPH_VIEW[attack] || attack,
+          left: 18, total: 42, tick: 24, aimX: 200, gapX: 180, gap: 1, side: 1, cols: [200, 110, 298] };
+        duelDrawTelegraph(c);
+        if (DUEL_SHARD_RADII[attack] && attack !== "sweep") {
+          duelState.bullets = [{ kind: "shard", sprite: attack, angle: 0, x: 200, y: 240 }];
+          duelDrawBullets(c);
+        }
+      }
+    });
+    enqueue(() => {
+      for (const color of DUEL_PHASE_COLORS) duelGlowSprite(color);
+      duelGlowSprite("#8fe8ff");
+      duelState.bullets = ["snowflake", "snowball", "seeker", "spike", "shard", "hail"].map(
+        (kind, i) => ({ kind, x: 50 + 55 * i, y: 240, vx: 0, vy: 1, r: 6, age: 1, spin: 0 }));
       duelDrawBullets(c);
-    } finally {
-      duelState = live;
-    }
-    // Снимок заставляет браузер выполнить команды вне первого видимого кадра.
-    createImageBitmap(surface).then((bitmap) => bitmap.close(), () => {});
+    });
+    DUEL_BOSS_DEFS.forEach((def, index) => enqueue(() => {
+      const hp = DUEL_BOSS_HP[index];
+      Object.assign(duelState, { index, bossKind: def.kind, arena: def.arena, bhp: hp, bmax: hp });
+      duelDraw(c);
+    }, index));
+    schedule();
   }
   function duelBackdropFor(arena) {
     const key = arena || "shore";

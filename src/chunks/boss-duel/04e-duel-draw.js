@@ -89,52 +89,125 @@
     c.shadowBlur = 3;
     c.shadowOffsetY = 1;
   }
-  // Осколки «Молнии» летят строго вниз. След складывается с фоном,
-  // а корпус перекрывает его, поэтому сохраняем два отдельных слоя.
-  const duelBoltLayers = new Map();
-  function duelBoltSprites() {
+  // У каждой массовой атаки один размер осколка. След и корпус накладываются
+  // по-разному, поэтому храним два слоя в исходном разрешении игры.
+  const duelShardLayers = new Map();
+  function duelShardSprites(attack) {
     const scale = RENDER_SCALE;
-    if (duelBoltLayers.has(scale)) return duelBoltLayers.get(scale);
+    const key = attack + scale;
+    if (duelShardLayers.has(key)) return duelShardLayers.get(key);
+    const kind = attack === "bolt" ? "hail" : "shard";
+    const radius = DUEL_SHARD_RADII[attack];
+    const x = Math.ceil(radius * 2.6) + 10;
+    const y = Math.ceil(radius * (kind === "hail" ? 1.7 : 1.95) * 2.6) + 12;
+    const width = x * 2;
+    const height = y + x;
     const layer = () => {
       const cv = document.createElement("canvas");
-      cv.width = 44 * scale;
-      cv.height = 54 * scale;
+      cv.width = width * scale;
+      cv.height = height * scale;
       const c = cv.getContext("2d");
       c.scale(scale, scale);
-      c.translate(22, 32);
+      c.translate(x, y);
       c.rotate(Math.PI / 2);
       duelBulletShadow(c);
       return c;
     };
     const glow = layer();
     const body = layer();
-    duelPaintShard(glow, body, "hail", DUEL_BOLT_HAIL_RADIUS);
-    const sprites = { glow: glow.canvas, body: body.canvas };
-    duelBoltLayers.set(scale, sprites);
+    duelPaintShard(glow, body, kind, radius);
+    const sprites = { glow: glow.canvas, body: body.canvas, x, y, width, height };
+    duelShardLayers.set(key, sprites);
     return sprites;
+  }
+  // Собираем «Волну» из исходных осколков, сохраняя режим наложения каждого слоя.
+  const duelWaveLayers = {};
+  function duelWaveStrip(b, art) {
+    const strip = duelWaveLayers;
+    if (strip.scale === RENDER_SCALE && strip.mask === b.active) return strip;
+    strip.mask = b.active;
+    strip.scale = RENDER_SCALE;
+    strip.width = DUEL_W + art.width;
+    for (const layer of ["glow", "body"]) {
+      const cv = strip[layer] || document.createElement("canvas");
+      if (cv.width !== strip.width * strip.scale) cv.width = strip.width * strip.scale;
+      if (cv.height !== art.height * strip.scale) cv.height = art.height * strip.scale;
+      const ctx = cv.getContext("2d");
+      ctx.setTransform(strip.scale, 0, 0, strip.scale, 0, 0);
+      ctx.clearRect(0, 0, strip.width, art.height);
+      if (layer === "glow") ctx.globalCompositeOperation = "lighter";
+      for (let i = 0; i < b.coords.length; i++) {
+        if (b.active & (1 << i)) ctx.drawImage(art[layer], b.coords[i], 0, art.width, art.height);
+      }
+      strip[layer] = cv;
+    }
+    return strip;
+  }
+  function duelDrawWave(c, b) {
+    const art = duelShardSprites(b.kind);
+    const strip = !b.damaged && duelWaveStrip(b, art);
+    c.save();
+    c.shadowColor = "transparent";
+    if (!b.damaged) {
+      c.globalCompositeOperation = "lighter";
+      c.drawImage(strip.glow, -art.x, b.y - art.y, strip.width, art.height);
+      c.globalCompositeOperation = "source-over";
+      c.drawImage(strip.body, -art.x, b.y - art.y, strip.width, art.height);
+    } else {
+      for (let i = 0; i < b.coords.length; i++) {
+        if (b.active & (1 << i)) duelDrawShardLayers(c, art, b.coords[i] - art.x, b.y - art.y);
+      }
+    }
+    c.restore();
+  }
+  function duelDrawShardLayers(c, art, x, y) {
+    c.globalCompositeOperation = "lighter";
+    c.drawImage(art.glow, x, y, art.width, art.height);
+    c.globalCompositeOperation = "source-over";
+    c.drawImage(art.body, x, y, art.width, art.height);
   }
   function duelDrawBullets(c) {
     c.save();
     duelBulletShadow(c);
-    let boltSprites;
+    let lastSprite, art;
     for (const b of duelState.bullets) {
       if (b.delay > 0) continue;
       const kind = b.kind || "shard";
-      // Залп молнии начинается выше экрана. Оставляем запас на ореол и тень.
+      if (b.sprite) {
+        if (!lastSprite) {
+          c.save();
+          c.shadowColor = "transparent";
+        }
+        if (lastSprite !== b.sprite) {
+          lastSprite = b.sprite;
+          art = duelShardSprites(lastSprite);
+        }
+        if (b.fade != null) c.globalAlpha = b.fade / DUEL_SHARD_FADE;
+        if (b.sprite === "spiral") {
+          c.save();
+          c.translate(b.x, b.y);
+          c.rotate(b.angle);
+          duelDrawShardLayers(c, art, -art.x, -art.y);
+          c.restore();
+        } else if (b.y - art.y < DUEL_H && b.y + art.height - art.y > 0) {
+          // Вертикальные осколки не требуют смены матрицы для каждой точки.
+          duelDrawShardLayers(c, art, b.x - art.x, b.y - art.y);
+        }
+        if (b.fade != null) c.globalAlpha = 1;
+        continue;
+      }
+      if (lastSprite) {
+        c.restore();
+        lastSprite = null;
+      }
+      // Запас на ореол и тень града.
       if (kind === "hail") {
         const margin = b.r * 4.5 + 12;
         if (b.y < -margin || b.y > DUEL_H + margin ||
             b.x < -margin || b.x > DUEL_W + margin) continue;
       }
-      if (b.lightning) {
-        if (!boltSprites) boltSprites = duelBoltSprites();
-        c.save();
-        c.shadowColor = "transparent";
-        c.globalCompositeOperation = "lighter";
-        c.drawImage(boltSprites.glow, b.x - 22, b.y - 32, 44, 54);
-        c.globalCompositeOperation = "source-over";
-        c.drawImage(boltSprites.body, b.x - 22, b.y - 32, 44, 54);
-        c.restore();
+      if (b.wave) {
+        duelDrawWave(c, b);
         continue;
       }
       const ang = Math.atan2(b.vy, b.vx);
@@ -316,6 +389,7 @@
       duelPaintShard(c, c, kind, b.r);
       c.restore();
     }
+    if (lastSprite) c.restore();
     c.restore();
   }
   function duelDrawPlayer(c) {

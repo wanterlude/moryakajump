@@ -1,7 +1,7 @@
 {
   "name": "moryaka-jump",
   "private": true,
-  "version": "1.0.86",
+  "version": "1.0.87",
   "description": "Зимний эндлесс-платформер: один HTML-файл, Canvas 2D",
   "scripts": {
     "build:src": "node tools/build-src.js",

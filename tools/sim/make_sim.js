@@ -10,6 +10,20 @@ if (!s.includes(anchor)) throw new Error("anchor not found");
 
 const hook = String.raw`
   window.__TEST_BUILD = true;
+  // Боту нужны координаты точек попадания, а не начало всей волны.
+  function simBullets() {
+    const out = [];
+    for (const b of duelState.bullets) {
+      if (!b.wave) {
+        out.push(b);
+        continue;
+      }
+      for (let i = 0; i < b.coords.length; i++) {
+        if (b.active & (1 << i)) out.push({ x: b.coords[i], y: b.y, vx: 0, vy: b.speed, r: b.r, kind: "shard" });
+      }
+    }
+    return out;
+  }
   window.__sim = {
     stopRender() {
       try { if (typeof drawRafHandle !== "undefined" && drawRafHandle !== null) cancelAnimationFrame(drawRafHandle); } catch (e) {}
@@ -57,7 +71,7 @@ const hook = String.raw`
           cols: duelState.telegraph.cols || [],
           side: duelState.telegraph.side
         } : null,
-        bullets: duelState.bullets.map(function (b) { return { x: b.x, y: b.y, vx: b.vx || 0, vy: b.vy || 0, r: b.r, own: !!b.own, delay: b.delay || 0, grav: b.grav || 0, homing: b.homing || 0, life: b.life, kind: b.kind || "" }; }),
+        bullets: simBullets().map(function (b) { return { x: b.x, y: b.y, vx: b.vx || 0, vy: b.vy || 0, r: b.r, own: !!b.own, delay: b.delay || 0, grav: b.grav || 0, homing: b.homing || 0, life: b.life, kind: b.kind || "" }; }),
         platforms: platforms.map(function (p) { return { x: p.x, y: p.y, w: p.w, type: p.type, hole: !!p.hole, spiky: isSpiky(p) }; }),
         birds: birds.map(function (b) { return { x: b.x, y: b.y, vx: b.vx || 0, vy: b.vy || 0, r: b.size || 1, hitCd: b.hitCooldown || 0 }; }),
         pickups: lifePickups.map(function (l) { return { x: l.x, y: l.y }; }),
@@ -498,7 +512,7 @@ const hook = String.raw`
     var steps = 0, startHp = duelState.bhp, startLives = duelState.lives, hits = [];
     while (duelIsActive() && steps < (maxSteps || 5000)) {
       if (m && m.bot) m.bot(); else window.__sim.mouse(200);
-      var before = { lives: duelState.lives, shield: duelState.shield, bullets: duelState.bullets.map(function (b) { return { x: b.x, y: b.y, r: b.r, kind: b.kind || "?" }; }), t: duelState.telegraph ? (duelState.telegraph.attack || duelState.telegraph.kind) : "" };
+      var before = { lives: duelState.lives, shield: duelState.shield, bullets: simBullets().map(function (b) { return { x: b.x, y: b.y, r: b.r, kind: b.kind || "?" }; }), t: duelState.telegraph ? (duelState.telegraph.attack || duelState.telegraph.kind) : "" };
       window.__sim.step(1);
       steps++;
       if (duelState.lives < before.lives || duelState.shield < before.shield) {

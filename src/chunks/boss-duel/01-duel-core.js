@@ -5,6 +5,8 @@
   var DUEL_PLAYER_HALF = 15;
   var DUEL_PAUSE_ZONE = { x: 354, y: 17, w: 24, h: 24 };
   var DUEL_PLAYER_SPEED = 5;
+  const DUEL_MAX_SPEED = DUEL_PLAYER_SPEED * 1.5;
+  const DUEL_SHARD_FADE = 4;
   // Скорострельность игрока намеренно снижена: залп раз в 18 кадров (~3.3 в секунду).
   var DUEL_FIRE_FRAMES = 18;
   var DUEL_PLAYER_SHOT_SPEED = -9;
@@ -87,7 +89,7 @@
   }
   var DUEL_BULLET_SPEED = [2.7, 3.1, 3.5];
   var DUEL_RING_COUNT = [12, 16, 20];
-  const DUEL_BOLT_HAIL_RADIUS = 4.4;
+  const DUEL_SHARD_RADII = { bolt: 4.4, spiral: 5, tide: 5.6, sweep: 5 };
   var DUEL_PHASE_COLORS = ["#4fc3f7", "#ffc247", "#ff5c7a"];
   var duelState = {
     active: false,
@@ -220,7 +222,7 @@
       duelState.px += (input.left ? -1 : 1) * DUEL_PLAYER_SPEED * f;
     } else if (input.targetX !== null) {
       const error = input.targetX - (duelState.px + DUEL_PLAYER_HALF);
-      duelState.px += duelClamp(error * 0.2 * f, -DUEL_PLAYER_SPEED * 1.5 * f, DUEL_PLAYER_SPEED * 1.5 * f);
+      duelState.px += duelClamp(error * 0.2 * f, -DUEL_MAX_SPEED * f, DUEL_MAX_SPEED * f);
     }
     duelState.px = duelClamp(duelState.px, 0, DUEL_W - DUEL_PLAYER_HALF * 2);
   }
@@ -270,6 +272,35 @@
       };
     }
   }
+  function duelRayCanHit(x, y, dx, dy, radius) {
+    const offset = (x - DUEL_W / 2) * dy + (DUEL_HIT_Y - y) * dx;
+    return dy > 0 && Math.abs(offset) <= (DUEL_W / 2 - DUEL_PLAYER_HALF) * dy + radius + DUEL_HIT_RADIUS;
+  }
+  // Только «Волна» движется единым рядом. Биты отмечают уцелевшие осколки.
+  function duelRow(y, speed, gapX) {
+    const row = { kind: "sweep", y, speed, r: DUEL_SHARD_RADII.sweep, wave: true,
+      active: 0, coords: [] };
+    for (let x = 12; x < DUEL_W; x += 26) {
+      if (Math.abs(x - gapX) >= 38) row.active |= 1 << row.coords.length;
+      row.coords.push(x);
+    }
+    return row;
+  }
+  function duelWaveHit(b, cx, cy) {
+    const reach = b.r + DUEL_HIT_RADIUS;
+    const dy = cy - b.y;
+    if (Math.abs(dy) >= reach) return false;
+    for (let i = b.coords.length - 1; i >= 0; i--) {
+      if (!(b.active & (1 << i))) continue;
+      const dx = b.coords[i] - cx;
+      if (dx * dx + dy * dy < reach * reach) {
+        b.active &= ~(1 << i);
+        b.damaged = true;
+        return true;
+      }
+    }
+    return false;
+  }
   function duelFireAttack(t) {
     const speed = DUEL_BULLET_SPEED[duelState.level] * duelSpeedMul(duelState.index);
     const bx = duelState.bx;
@@ -286,7 +317,6 @@
       const n = DUEL_RING_COUNT[duelState.level];
       const gap = Math.random() * Math.PI * 2;
       const radius = 6;
-      const reach = radius + DUEL_HIT_RADIUS;
       // Нижняя полуокружность без горизонтальных лучей. Сохраняем исходный шаг и разрыв.
       for (let i = 1; i < n / 2; i++) {
         const a = i / n * Math.PI * 2;
@@ -294,8 +324,7 @@
         const dx = Math.cos(a);
         const dy = Math.sin(a);
         // Проекция на нормаль к траектории: учитываем и касания у краёв арены.
-        const offset = (bx - DUEL_W / 2) * dy + (DUEL_HIT_Y - by) * dx;
-        if (Math.abs(offset) > (DUEL_W / 2 - DUEL_PLAYER_HALF) * dy + reach) continue;
+        if (!duelRayCanHit(bx, by, dx, dy, radius)) continue;
         duelPushEnemy(bx, by, dx * speed, dy * speed, "snowflake", {
           r: radius,
           spinRate: 0.09 + (i % 3) * 0.03,
@@ -303,11 +332,7 @@
         });
       }
     } else if (kind === "sweep") {
-      const y = by + DUEL_BOSS_HALF + 16;
-      for (let x = 12; x < DUEL_W; x += 26) {
-        if (Math.abs(x - t.gapX) < 38) continue;
-        duelPushEnemy(x, y, 0, speed * 1.12, "shard", { r: 5, spin: Math.PI, spinRate: 0.05 });
-      }
+      duelState.bullets.push(duelRow(by + DUEL_BOSS_HALF + 16, speed * 1.12, t.gapX));
     } else if (kind === "shards") {
       const cols = [t.aimX, t.cols[1], t.cols[2], (t.aimX + t.cols[1]) % DUEL_W];
       for (let i = 0; i < cols.length; i++) {
@@ -341,8 +366,10 @@
       for (let w = 0; w < waves; w++) {
         for (let i = 0; i < arms; i++) {
           const a = base + w * 0.32 + i / arms * Math.PI * 2;
-          duelPushEnemy(bx, by, Math.cos(a) * speed * 0.94, Math.sin(a) * speed * 0.94, "shard", {
-            r: 5,
+          const dx = Math.cos(a), dy = Math.sin(a);
+          if (!duelRayCanHit(bx, by, dx, dy, DUEL_SHARD_RADII.spiral)) continue;
+          duelPushEnemy(bx, by, dx * speed * 0.94, dy * speed * 0.94, "shard", {
+            sprite: "spiral", angle: Math.atan2(dy, dx) - Math.PI / 2, r: DUEL_SHARD_RADII.spiral,
             delay: w * 10,
             spin: a,
             spinRate: 0.05
@@ -408,7 +435,7 @@
         const x = duelClamp(cols[i], 24, DUEL_W - 24);
         for (let y = -12; y < DUEL_PLAYER_Y - 40; y += 30) {
           duelPushEnemy(x, y, 0, speed * 2.3, "hail", {
-            lightning: true, r: DUEL_BOLT_HAIL_RADIUS, delay: Math.max(0, (y + 12) * 0.02), spin: Math.PI, spinRate: 0.1
+            sprite: "bolt", r: DUEL_SHARD_RADII.bolt, delay: Math.max(0, (y + 12) * 0.02), spin: Math.PI, spinRate: 0.1
           });
         }
       }
@@ -425,7 +452,7 @@
         for (let x = 10; x < DUEL_W; x += 22) {
           if (Math.abs(x - t.gapX) < 42) continue;
           duelPushEnemy(x, y0 + w * 30, 0, speed * 1.25, "shard", {
-            r: 5.6, delay: w * 8 + (x % 2), spin: Math.PI, spinRate: 0.05
+            sprite: "tide", r: DUEL_SHARD_RADII.tide, delay: w * 8 + (x % 2), spin: Math.PI, spinRate: 0.05
           });
         }
       }
@@ -451,6 +478,17 @@
     if (v < -Math.PI) v += Math.PI * 2;
     return v;
   }
+  // Только прямолинейные осколки, летящие вниз. До последнего возможного
+  // касания Моряка может двигаться с максимальной скоростью в любую сторону.
+  function duelShardReachable(b, cx) {
+    const r = DUEL_HIT_RADIUS + b.r;
+    const dy = DUEL_HIT_Y - b.y;
+    if (dy < -r) return false;
+    const time = (dy + r) / b.vy;
+    // Учитываем смещение наклонного луча на всей высоте зоны попадания.
+    const offset = b.x - cx + b.vx * dy / b.vy;
+    return Math.abs(offset) <= DUEL_MAX_SPEED * time + r * (1 + Math.abs(b.vx) / b.vy);
+  }
   function duelStepBullets(f) {
     const list = duelState.bullets;
     const cx = duelState.px + DUEL_PLAYER_HALF;
@@ -460,6 +498,13 @@
       b.age = (b.age || 0) + f;
       if (b.delay > 0) {
         b.delay -= f;
+        if (b.delay <= 0 && (b.sprite === "spiral" || b.sprite === "tide") &&
+            !duelShardReachable(b, cx)) list.splice(i, 1);
+        continue;
+      }
+      if (b.wave) {
+        b.y += b.speed * f;
+        if (!b.active || b.y > DUEL_H + 32) list.splice(i, 1);
         continue;
       }
       if (b.grav) b.vy += b.grav * f;
@@ -473,6 +518,19 @@
       }
       b.x += b.vx * f;
       b.y += b.vy * f;
+      if (b.sprite === "spiral" || b.sprite === "tide") {
+        if (b.fade != null) {
+          b.fade -= f;
+          if (b.fade <= 0) list.splice(i, 1);
+          continue;
+        }
+        if (!duelShardReachable(b, cx)) {
+          // Новые пропускаем сразу, уже видимые плавно гасим.
+          if (b.age === f) list.splice(i, 1);
+          else b.fade = DUEL_SHARD_FADE;
+          continue;
+        }
+      }
       if (b.wobble && b.kind === "snowball") {
         b.x += Math.sin((b.age + b.wobble * 20) / 7) * 0.3 * f;
       }
@@ -521,9 +579,9 @@
       if (duelState.invuln > 0) continue;
       const dx = b.x - cx;
       const dy = b.y - cy;
-      if (dx * dx + dy * dy < (b.r + DUEL_HIT_RADIUS) * (b.r + DUEL_HIT_RADIUS)) {
+      if (b.wave ? duelWaveHit(b, cx, cy) : dx * dx + dy * dy < (b.r + DUEL_HIT_RADIUS) * (b.r + DUEL_HIT_RADIUS)) {
         const kind = b.kind;
-        list.splice(i, 1);
+        if (!b.wave) list.splice(i, 1);
         duelState.invuln = DUEL_INVULN_FRAMES;
         if (duelState.shield > 0) {
           duelState.shield -= 1;
