@@ -95,7 +95,8 @@
     sea.addColorStop(0.76, "#0e3d54");
     sea.addColorStop(1, "#0c3a4f");
     c.fillStyle = sea;
-    c.fillRect(0, DUEL_HORIZON, DUEL_W, DUEL_SHELF_TOP - 6 - DUEL_HORIZON);
+    // Вода заходит под неровную кромку льда, закрывая предыдущий кадр.
+    c.fillRect(0, DUEL_HORIZON, DUEL_W, DUEL_SHELF_TOP + 12 - DUEL_HORIZON);
 
     // Тонкая линия горизонта
     c.save();

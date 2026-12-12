@@ -4267,6 +4267,8 @@
   }
   var duelRenderScaleLimit = 4;
   var duelSlowFrames = 0;
+  let duelFrameDebt = 0;
+  let duelLightEffects = false;
   function draw(timestamp) {
     drawRafHandle = null;
     if (document.hidden) return;
@@ -4276,8 +4278,14 @@
     if (!inDuel) {
       duelSlowFrames = 0;
       scaleLimit = 4;
-    } else if (currentState === STATE.PLAYING && RENDER_SCALE > 1 && lastFrameTime) {
+    } else if (currentState === STATE.PLAYING && lastFrameTime) {
       const interval = timestamp - lastFrameTime;
+      // Несколько пропущенных кадров подряд или регулярные просадки.
+      // До конца дуэли не переключаемся обратно, чтобы не было скачков нагрузки.
+      if (!duelLightEffects) {
+        duelFrameDebt = Math.max(0, duelFrameDebt + (interval >= 24 ? 3 : interval >= 20 ? 1 : -1));
+        if (duelFrameDebt >= 15) duelLightEffects = true;
+      }
       if (interval >= 45) duelSlowFrames += RENDER_SCALE > 2 ? 2 : 1;
       else if (interval >= 25 && RENDER_SCALE > 2) duelSlowFrames++;
       else duelSlowFrames = Math.max(0, duelSlowFrames - 1);

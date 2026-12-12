@@ -91,17 +91,59 @@
   }
   // У каждой массовой атаки один размер осколка. След и корпус накладываются
   // по-разному, поэтому храним два слоя в исходном разрешении игры.
+  function duelPaintPlayerShot(c, body) {
+    c.globalCompositeOperation = "lighter";
+    c.globalAlpha = 0.45;
+    const trail = c.createLinearGradient(0, 0, 0, 26);
+    trail.addColorStop(0, "rgba(168,244,255,0.85)");
+    trail.addColorStop(1, "rgba(168,244,255,0)");
+    c.fillStyle = trail;
+    c.beginPath();
+    c.moveTo(-2.6, 2);
+    c.lineTo(0, 26);
+    c.lineTo(2.6, 2);
+    c.closePath();
+    c.fill();
+    duelDrawGlow(c, 0, 0, 13, "#8ef0ff");
+    c = body;
+    c.globalAlpha = 1;
+    c.globalCompositeOperation = "source-over";
+    const grad = c.createLinearGradient(0, -10, 0, 6);
+    grad.addColorStop(0, "#ffffff");
+    grad.addColorStop(0.45, "#c9f8ff");
+    grad.addColorStop(1, "#5fc8e8");
+    c.beginPath();
+    c.moveTo(0, -10);
+    c.lineTo(3.4, -1);
+    c.lineTo(0, 6.5);
+    c.lineTo(-3.4, -1);
+    c.closePath();
+    c.fillStyle = grad;
+    c.fill();
+    c.strokeStyle = "rgba(255,255,255,0.85)";
+    c.lineWidth = 0.8;
+    c.stroke();
+    c.fillStyle = "rgba(255,255,255,0.95)";
+    c.beginPath();
+    c.moveTo(0, -8);
+    c.lineTo(1.2, -1);
+    c.lineTo(0, 2);
+    c.lineTo(-1.2, -1);
+    c.closePath();
+    c.fill();
+  }
   const duelShardLayers = new Map();
   function duelShardSprites(attack) {
     const scale = RENDER_SCALE;
     const key = attack + scale;
-    if (duelShardLayers.has(key)) return duelShardLayers.get(key);
-    const kind = attack === "bolt" ? "hail" : "shard";
-    const radius = DUEL_SHARD_RADII[attack];
+    const cached = duelShardLayers.get(key);
+    if (cached) return cached;
+    const kind = attack === "bolt" || attack === "hail" ? "hail" : "shard";
+    const radius = attack === "player" ? 6 : attack === "hail" ? 4.6 : DUEL_SHARD_RADII[attack];
     const x = Math.ceil(radius * 2.6) + 10;
     const y = Math.ceil(radius * (kind === "hail" ? 1.7 : 1.95) * 2.6) + 12;
     const width = x * 2;
-    const height = y + x;
+    const height = attack === "player" ? y + 38 : y + x;
     const layer = () => {
       const cv = document.createElement("canvas");
       cv.width = width * scale;
@@ -109,13 +151,14 @@
       const c = cv.getContext("2d");
       c.scale(scale, scale);
       c.translate(x, y);
-      c.rotate(Math.PI / 2);
+      if (attack !== "player") c.rotate(Math.PI / 2);
       duelBulletShadow(c);
       return c;
     };
     const glow = layer();
     const body = layer();
-    duelPaintShard(glow, body, kind, radius);
+    if (attack === "player") duelPaintPlayerShot(glow, body);
+    else duelPaintShard(glow, body, kind, radius);
     const sprites = { glow: glow.canvas, body: body.canvas, x, y, width, height };
     duelShardLayers.set(key, sprites);
     return sprites;
@@ -169,31 +212,36 @@
   function duelDrawBullets(c) {
     c.save();
     duelBulletShadow(c);
-    let lastSprite, art;
+    let lastSprite, art, lastFade;
     for (const b of duelState.bullets) {
       if (b.delay > 0) continue;
       const kind = b.kind || "shard";
-      if (b.sprite) {
+      const sprite = b.own ? "player" : b.sprite || (kind === "hail" && b.r === 4.6 ? "hail" : null);
+      if (sprite) {
         if (!lastSprite) {
           c.save();
           c.shadowColor = "transparent";
+          lastFade = undefined;
         }
-        if (lastSprite !== b.sprite) {
-          lastSprite = b.sprite;
+        if (lastSprite !== sprite) {
+          lastSprite = sprite;
           art = duelShardSprites(lastSprite);
         }
-        if (b.fade != null) c.globalAlpha = b.fade / DUEL_SHARD_FADE;
-        if (b.sprite === "spiral") {
+        // Осколки одного залпа часто исчезают одновременно.
+        if (b.fade !== lastFade) {
+          lastFade = b.fade;
+          c.globalAlpha = lastFade == null ? 1 : lastFade / DUEL_SHARD_FADE;
+        }
+        if (sprite === "spiral" || sprite === "hail") {
           c.save();
           c.translate(b.x, b.y);
-          c.rotate(b.angle);
+          c.rotate(sprite === "hail" ? Math.atan2(b.vy, b.vx) - Math.PI / 2 : b.angle);
           duelDrawShardLayers(c, art, -art.x, -art.y);
           c.restore();
         } else if (b.y - art.y < DUEL_H && b.y + art.height - art.y > 0) {
           // Вертикальные осколки не требуют смены матрицы для каждой точки.
           duelDrawShardLayers(c, art, b.x - art.x, b.y - art.y);
         }
-        if (b.fade != null) c.globalAlpha = 1;
         continue;
       }
       if (lastSprite) {
@@ -213,49 +261,6 @@
       const ang = Math.atan2(b.vy, b.vx);
       c.save();
       c.translate(b.x, b.y);
-      if (b.own) {
-        c.rotate(ang + Math.PI / 2);
-        c.globalCompositeOperation = "lighter";
-        c.globalAlpha = 0.45;
-        const trail = c.createLinearGradient(0, 0, 0, 26);
-        trail.addColorStop(0, "rgba(168,244,255,0.85)");
-        trail.addColorStop(1, "rgba(168,244,255,0)");
-        c.fillStyle = trail;
-        c.beginPath();
-        c.moveTo(-2.6, 2);
-        c.lineTo(0, 26);
-        c.lineTo(2.6, 2);
-        c.closePath();
-        c.fill();
-        duelDrawGlow(c, 0, 0, 13, "#8ef0ff");
-        c.globalAlpha = 1;
-        c.globalCompositeOperation = "source-over";
-        const grad = c.createLinearGradient(0, -10, 0, 6);
-        grad.addColorStop(0, "#ffffff");
-        grad.addColorStop(0.45, "#c9f8ff");
-        grad.addColorStop(1, "#5fc8e8");
-        c.beginPath();
-        c.moveTo(0, -10);
-        c.lineTo(3.4, -1);
-        c.lineTo(0, 6.5);
-        c.lineTo(-3.4, -1);
-        c.closePath();
-        c.fillStyle = grad;
-        c.fill();
-        c.strokeStyle = "rgba(255,255,255,0.85)";
-        c.lineWidth = 0.8;
-        c.stroke();
-        c.fillStyle = "rgba(255,255,255,0.95)";
-        c.beginPath();
-        c.moveTo(0, -8);
-        c.lineTo(1.2, -1);
-        c.lineTo(0, 2);
-        c.lineTo(-1.2, -1);
-        c.closePath();
-        c.fill();
-        c.restore();
-        continue;
-      }
       if (kind === "snowball") {
         const squash = 1 + Math.sin((b.age || 0) / 5) * 0.06;
         for (let k = 3; k >= 1; k--) {
@@ -525,9 +530,10 @@
     c.restore();
   }
   function duelDrawParticles(c) {
+    let lastColor;
     for (const p of duelState.particles) {
       c.globalAlpha = Math.max(0, p.life / p.max);
-      c.fillStyle = p.color;
+      if (lastColor !== p.color) c.fillStyle = lastColor = p.color;
       c.beginPath();
       c.arc(p.x, p.y, 2.5, 0, Math.PI * 2);
       c.fill();
@@ -651,6 +657,32 @@
       duelHudPanelKey = key;
     }
     c.drawImage(duelHudPanel, 0, 0, DUEL_W, panelHeight);
+    const coarse = isCoarsePointer();
+    const statusKey = [RENDER_SCALE, duelState.lives, duelState.shield, coarse].join("/");
+    if (statusKey !== duelStatusKey) {
+      if (!duelStatus) duelStatus = document.createElement("canvas");
+      if (duelStatus.width !== DUEL_W * RENDER_SCALE) {
+        duelStatus.width = DUEL_W * RENDER_SCALE;
+        duelStatus.height = 64 * RENDER_SCALE;
+      }
+      const g = duelStatus.getContext("2d");
+      g.setTransform(RENDER_SCALE, 0, 0, RENDER_SCALE, 0, (64 - DUEL_H) * RENDER_SCALE);
+      g.clearRect(0, DUEL_H - 64, DUEL_W, 64);
+      duelPaintStatus(g, coarse);
+      duelStatusKey = statusKey;
+    }
+    const split = 24 * RENDER_SCALE;
+    c.drawImage(duelStatus, 0, split, duelStatus.width, 40 * RENDER_SCALE, 0, DUEL_H - 40, DUEL_W, 40);
+    if (duelState.frame < 320) {
+      c.save();
+      c.globalAlpha = Math.min(1, (320 - duelState.frame) / 80);
+      c.drawImage(duelStatus, 0, 0, duelStatus.width, split, 0, DUEL_H - 64, DUEL_W, 24);
+      c.restore();
+    }
+  }
+  let duelStatus = null;
+  let duelStatusKey = "";
+  function duelPaintStatus(c, coarse) {
     c.save();
     const bottom = DUEL_H - 26;
     const shownHearts = Math.min(duelState.lives, 5);
@@ -694,17 +726,14 @@
       c.restore();
       duelText(c, "ЩИТ", sx - 16, bottom - 1, 7.5, "rgba(18,58,92,.62)", "right", 0.8);
     }
-    if (duelState.frame < 320) {
-      c.globalAlpha = Math.min(1, (320 - duelState.frame) / 80) * 0.75;
-      const hint = isCoarsePointer()
-        ? "ТАП СЛЕВА/СПРАВА · ОГОНЬ САМ"
-        : "A/D ИЛИ МЫШЬ · ОГОНЬ САМ";
-      duelRoundRect(c, DUEL_W / 2 - 116, DUEL_H - 54, 232, 16, 8);
-      c.fillStyle = "rgba(255,255,255,.68)";
-      c.fill();
-      duelText(c, hint, DUEL_W / 2, DUEL_H - 46, 7.4, "rgba(18,58,92,.68)", "center", 0.9, "normal");
-      c.globalAlpha = 1;
-    }
+    c.globalAlpha = 0.75;
+    const hint = coarse
+      ? "ТАП СЛЕВА/СПРАВА · ОГОНЬ САМ"
+      : "A/D ИЛИ МЫШЬ · ОГОНЬ САМ";
+    duelRoundRect(c, DUEL_W / 2 - 116, DUEL_H - 54, 232, 16, 8);
+    c.fillStyle = "rgba(255,255,255,.68)";
+    c.fill();
+    duelText(c, hint, DUEL_W / 2, DUEL_H - 46, 7.4, "rgba(18,58,92,.68)", "center", 0.9, "normal");
     c.restore();
   }
   function duelDrawBanner(c) {

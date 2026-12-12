@@ -1,4 +1,4 @@
-  function duelStormCrown(c, t, tension, accent) {
+  function duelStormSpikes(c) {
     const topY = -44;
     const spikes = [
       { x: -30, h: 32, w: 13, lean: -6 },
@@ -7,11 +7,6 @@
       { x: 16, h: 42, w: 15, lean: 3 },
       { x: 29, h: 30, w: 12, lean: 7 }
     ];
-    c.save();
-    c.globalCompositeOperation = "lighter";
-    c.globalAlpha = 0.16 + tension * 0.18;
-    duelDrawGlow(c, 0, topY - 18, 48 + tension * 12, "#8fb8ff");
-    c.restore();
     for (const s of spikes) {
       const tipX = s.x + s.lean;
       const tipY = topY - s.h;
@@ -33,6 +28,15 @@
       c.lineWidth = 1;
       c.stroke();
     }
+  }
+  function duelStormCrown(c, t, tension, accent) {
+    const topY = -44;
+    c.save();
+    c.globalCompositeOperation = "lighter";
+    c.globalAlpha = 0.16 + tension * 0.18;
+    duelDrawGlow(c, 0, topY - 18, 48 + tension * 12, "#8fb8ff");
+    c.restore();
+    duelPart(c, "storm.spikes", -42, -110, 84, 78, duelStormSpikes);
     const pulse = 0.6 + 0.4 * Math.sin(t / 18) + tension * 0.3;
     c.save();
     c.globalCompositeOperation = "lighter";
@@ -63,6 +67,26 @@
     c.restore();
   }
 
+  function duelStormDarkCloud(c, rr) {
+    const g = c.createRadialGradient(0, 0, 2, 0, 0, rr);
+    g.addColorStop(0, "rgba(18,34,66,.36)");
+    g.addColorStop(0.62, "rgba(18,34,66,.18)");
+    g.addColorStop(1, "rgba(18,34,66,0)");
+    c.fillStyle = g;
+    c.beginPath();
+    c.ellipse(0, 0, rr, rr * 0.72, 0, 0, Math.PI * 2);
+    c.fill();
+  }
+  function duelStormLightCloud(c, rr) {
+    const g = c.createRadialGradient(0, 0, 2, 0, 0, rr);
+    g.addColorStop(0, "rgba(92,120,190,.24)");
+    g.addColorStop(0.6, "rgba(40,70,120,.13)");
+    g.addColorStop(1, "rgba(20,40,80,0)");
+    c.fillStyle = g;
+    c.beginPath();
+    c.ellipse(0, 0, rr, rr * 0.72, 0, 0, Math.PI * 2);
+    c.fill();
+  }
   function duelStormBody(c) {
     const t = duelState.frame;
     const tension = duelTelegraphTension();
@@ -160,14 +184,10 @@
       const cx = Math.cos(a) * 42;
       const cy = -18 + Math.sin(a) * 18;
       const rr = 38 + (i % 3) * 9;
-      const g = c.createRadialGradient(cx, cy, 2, cx, cy, rr);
-      g.addColorStop(0, "rgba(18,34,66,.36)");
-      g.addColorStop(0.62, "rgba(18,34,66,.18)");
-      g.addColorStop(1, "rgba(18,34,66,0)");
-      c.fillStyle = g;
-      c.beginPath();
-      c.ellipse(cx, cy, rr, rr * 0.72, 0, 0, Math.PI * 2);
-      c.fill();
+      c.save();
+      c.translate(cx, cy);
+      duelPart(c, "storm.Dark" + rr, -rr - 1, -rr - 1, 2 * rr + 2, 2 * rr + 2, duelStormDarkCloud, rr);
+      c.restore();
     }
     c.restore();
     c.save();
@@ -192,14 +212,10 @@
       const cx = Math.cos(a) * 40;
       const cy = -18 + Math.sin(a) * 18;
       const rr = 34 + (i % 3) * 8;
-      const g = c.createRadialGradient(cx, cy, 2, cx, cy, rr);
-      g.addColorStop(0, "rgba(92,120,190,.24)");
-      g.addColorStop(0.6, "rgba(40,70,120,.13)");
-      g.addColorStop(1, "rgba(20,40,80,0)");
-      c.fillStyle = g;
-      c.beginPath();
-      c.ellipse(cx, cy, rr, rr * 0.72, 0, 0, Math.PI * 2);
-      c.fill();
+      c.save();
+      c.translate(cx, cy);
+      duelPart(c, "storm.Light" + rr, -rr - 1, -rr - 1, 2 * rr + 2, 2 * rr + 2, duelStormLightCloud, rr);
+      c.restore();
     }
     c.restore();
 

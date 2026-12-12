@@ -1,17 +1,17 @@
 {
   "run": "8b8ced7a60af3072",
-  "menu-avatars": "e83861181bf02c89",
-  "menu-shop": "e0344e98e76e04fd",
-  "menu-platforms": "2031938b7da3d5a3",
-  "settings": "9d2aeb92a0294a11",
+  "menu-avatars": "019b5bb3c9e657d2",
+  "menu-shop": "d0eba8d3a2e853aa",
+  "menu-platforms": "456df2eb438cba93",
+  "settings": "77929b5b8e7a9cea",
   "pause": "50a0d9cab17205bd",
   "game-over": "e6db3628cade7c6e",
-  "duel": "c58b697447cbf614",
+  "duel": "24dc3aea98428d8c",
   "train": "80a02799b434ef4d",
-  "frames": "392e970f345739ee",
-  "profile": "1f0955dbbba40790",
-  "menu-shop-owned": "8baef216e4dcb333",
-  "menu-shop-rarity": "66a5d04481ee9ae1",
+  "frames": "6e6f025be589354c",
+  "profile": "a41a84af2b7b52a6",
+  "menu-shop-owned": "2de6277aca3cd445",
+  "menu-shop-rarity": "f2abcd33eab83a60",
   "menu-cards": "07f632e8307dabc9",
-  "duel-storm": "fb4dd3d2c8723556"
+  "duel-storm": "580da205c9af9728"
 }

@@ -59,6 +59,8 @@
     enqueue(() => {
       for (const color of DUEL_PHASE_COLORS) duelGlowSprite(color);
       duelGlowSprite("#8fe8ff");
+      duelShardSprites("player");
+      duelShardSprites("hail");
       duelState.bullets = ["snowflake", "snowball", "seeker", "spike", "shard", "hail"].map(
         (kind, i) => ({ kind, x: 50 + 55 * i, y: 240, vx: 0, vy: 1, r: 6, age: 1, spin: 0 }));
       duelDrawBullets(c);
@@ -202,8 +204,9 @@
   function duelDrawAurora(c, frame) {
     // Сохраняем исходную чёткость сияния и обновляем кэш через кадр.
     const tick = Math.floor(frame / 2);
-    if (!duelAuroraLayer) {
-      duelAuroraLayer = document.createElement("canvas");
+    if (!duelAuroraLayer || duelAuroraLayer.width !== DUEL_W * RENDER_SCALE) {
+      duelAuroraTick = -1;
+      if (!duelAuroraLayer) duelAuroraLayer = document.createElement("canvas");
       duelAuroraLayer.width = DUEL_W * RENDER_SCALE;
       duelAuroraLayer.height = 320 * RENDER_SCALE;
     }
@@ -221,7 +224,30 @@
     c.restore();
   }
   const duelBackdropSpots = new WeakMap();
+  let duelStill = null;
+  let duelStillArena = "";
   function duelDrawBackdrop(c) {
+    if (duelLightEffects && c === ctx) {
+      // Один общий буфер для всех арен. Оттенок фазы остаётся динамическим.
+      if (!duelStill) {
+        duelStill = document.createElement("canvas");
+        duelStill.width = DUEL_W;
+        duelStill.height = DUEL_H;
+      }
+      if (duelStillArena !== duelState.arena) {
+        duelPaintBackdrop(duelStill.getContext("2d"), 0);
+        duelStillArena = duelState.arena;
+      }
+      c.drawImage(duelStill, 0, 0);
+      if (duelState.level) {
+        c.fillStyle = DUEL_PHASE_TINTS[duelState.level];
+        c.fillRect(0, 0, DUEL_W, DUEL_H);
+      }
+      return;
+    }
+    duelPaintBackdrop(c, duelState.level);
+  }
+  function duelPaintBackdrop(c, level) {
     c.drawImage(duelBackdropFor(duelState.arena), 0, 0);
     const t = duelState.frame;
 
@@ -230,7 +256,7 @@
       duelDrawAurora(c, t);
     }
 
-    const tint = DUEL_PHASE_TINTS[duelState.level] || DUEL_PHASE_TINTS[0];
+    const tint = DUEL_PHASE_TINTS[level] || DUEL_PHASE_TINTS[0];
     if (tint !== DUEL_PHASE_TINTS[0]) {
       c.fillStyle = tint;
       c.fillRect(0, 0, DUEL_W, DUEL_H);
@@ -270,12 +296,12 @@
       c.lineTo(104, 560);
       c.closePath();
       c.fill();
+      c.fillStyle = "#fff6dc";
       for (let i = 0; i < 12; i++) {
         const p = (i * 0.081 + t * 0.00003) % 1;
         const px = 292 - p * 150 + Math.sin(i * 2.3 + t / 140) * 18;
         const py = 70 + p * 460;
         c.globalAlpha = 0.08 + 0.08 * Math.sin(t / 55 + i * 1.7);
-        c.fillStyle = "#fff6dc";
         c.beginPath();
         c.arc(px, py, 0.7 + (i % 3) * 0.5, 0, Math.PI * 2);
         c.fill();
@@ -346,15 +372,16 @@
 
     // Блики на льду
     c.save();
+    c.globalCompositeOperation = "lighter";
+    c.fillStyle = "#ffffff";
     for (const s of DUEL_ARENA_SPARKLES) {
       const k = Math.abs(Math.sin(s.phase + t / (54 / s.speed)));
       if (k < 0.62) continue;
       const a = (k - 0.62) / 0.38;
-      c.globalCompositeOperation = "lighter";
       c.globalAlpha = a * 0.6;
-      duelDrawGlow(c, s.x, s.y, s.r * 4.6, "#ffffff");
+      const r = s.r * 4.6;
+      c.drawImage(snowGlow, s.x - r, s.y - r, r * 2, r * 2);
       c.globalAlpha = a * 0.85;
-      c.fillStyle = "#ffffff";
       c.beginPath();
       c.arc(s.x, s.y, s.r, 0, Math.PI * 2);
       c.fill();

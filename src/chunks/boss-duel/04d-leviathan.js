@@ -240,6 +240,21 @@
     }
     c.restore();
   }
+  function duelLeviathanPlate(c, variant, plate = duelContourBrush(c)) {
+    const level = variant >> 1;
+    const accent = DUEL_PHASE_COLORS[level];
+    c.lineJoin = "round";
+    const scalePaint = duelFrostPaint(c, "leviathan.scales", -10, 20, "#568ba7", "#bbddea", "#5087a4");
+    if (variant & 1) {
+      plate("M-12 -7 L-36 19 L-13 12Z", "#8ec2d6", "rgba(12,49,71,.44)", 2);
+      plate("M-12 -7 L-36 19 L-17 6Z", "#e7ffff");
+    }
+    plate("M-20 -13 H20 L20 9 L9 18 L-7 22 L-20 11Z", scalePaint, "rgba(10,52,77,.46)", 2);
+    plate("M-19 -9 L-7 -4 L-7 20 L-19 10Z", "#609db8");
+    plate("M5 -9 L19 -10 L19 8 L8 17 L-6 21Z", "rgba(189,225,239,.58)");
+    plate("M19 3 L19 8 L8 17 L-6 21 L8 13Z", "rgba(242,252,255,.62)");
+    plate("M-17 5 L-7 10 L3 6 L-7 16Z", level ? duelHexToRgba(accent, .48) : "#c2edf6");
+  }
   function duelLeviathanBody(c) {
     const t = duelState.frame;
     const tension = duelTelegraphTension();
@@ -292,26 +307,18 @@
       const u = i / Math.max(1, path.length - 2);
       segs.push({ x: a[0], y: a[1], ang, w: duelLerpWidth(widths, u) });
     }
-    const scalePaint = duelFrostPaint(c, "leviathan.scales", -10, 20, "#568ba7", "#bbddea", "#5087a4");
     const plate = duelContourBrush(c);
     // Пластины перекрываются от хвоста к голове и поворачиваются по касательной.
     for (let s = segs.length - 1; s >= 0; s -= 2) {
       const q = segs[s];
       c.save();
-      c.translate(q.x, q.y);
-      c.rotate(q.ang - Math.PI / 2);
-      c.scale(q.w / 40, .9);
-      c.lineJoin = "round";
+      const sin = Math.sin(q.ang), cos = Math.cos(q.ang);
+      c.transform(sin * q.w / 40, -cos * q.w / 40, cos * .9, sin * .9, q.x, q.y);
       c.globalAlpha = Math.max(.22, 1 - Math.max(0, q.y - wl) / 56);
-      if (s % 4 === 3 && q.y < wl) {
-        plate("M-12 -7 L-36 19 L-13 12Z", "#8ec2d6", "rgba(12,49,71,.44)", 2);
-        plate("M-12 -7 L-36 19 L-17 6Z", "#e7ffff");
-      }
-      plate("M-20 -13 H20 L20 9 L9 18 L-7 22 L-20 11Z", scalePaint, "rgba(10,52,77,.46)", 2);
-      plate("M-19 -9 L-7 -4 L-7 20 L-19 10Z", "#609db8");
-      plate("M5 -9 L19 -10 L19 8 L8 17 L-6 21Z", "rgba(189,225,239,.58)");
-      plate("M19 3 L19 8 L8 17 L-6 21 L8 13Z", "rgba(242,252,255,.62)");
-      plate("M-17 5 L-7 10 L3 6 L-7 16Z", level ? duelHexToRgba(accent, .48) : "#c2edf6");
+      const variant = level * 2 + (s % 4 === 3 && q.y < wl ? 1 : 0);
+      // Под водой прозрачность применяется к каждому слою отдельно.
+      if (q.y > wl || (c === ctx && !duelLightEffects)) duelLeviathanPlate(c, variant, plate);
+      else duelPart(c, "leviathan." + variant, -39, -16, 62, 41, duelLeviathanPlate, variant);
       c.restore();
     }
     // ---- Всплеск на линии воды ----

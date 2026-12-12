@@ -70,13 +70,18 @@
     c.restore();
     return total;
   }
+  const duelRgbPrefixes = new Map();
   function duelHexToRgba(hex, alpha) {
+    const cached = duelRgbPrefixes.get(hex);
+    if (cached) return cached + alpha + ")";
     const h = String(hex).replace("#", "");
     const n = h.length === 3 ? [...h].map((ch) => ch + ch).join("") : h;
     const r = parseInt(n.slice(0, 2), 16) || 0;
     const g = parseInt(n.slice(2, 4), 16) || 0;
     const b = parseInt(n.slice(4, 6), 16) || 0;
-    return `rgba(${r},${g},${b},${alpha})`;
+    const prefix = `rgba(${r},${g},${b},`;
+    duelRgbPrefixes.set(hex, prefix);
+    return prefix + alpha + ")";
   }
   function duelGlowSprite(color) {
     let sprite = duelGlowSprites.get(color);
@@ -214,6 +219,8 @@
     c.stroke();
     c.restore();
   }
+  // Оба слоя сияния движутся синхронно. Повторно используем координаты первого.
+  const duelCloudPoints = Array.from({ length: 13 }, () => ({ x: 0, dy: 0, offset: 0, r: 0 }));
   function duelAuroraCloud(c, t, seed, colorA, colorB, strength) {
     c.save();
     c.globalCompositeOperation = "lighter";
@@ -223,19 +230,24 @@
       c.globalAlpha = (pass === 0 ? 0.09 : 0.06) * strength;
       const sprite = duelGlowSprite(color);
       for (let i = 0; i < 13; i++) {
-        const x = -26 + i * 36 + Math.sin(t / 190 + i * 0.85 + seed) * 18;
-        const y = baseY + Math.sin(i * 0.72 + t / 150 + seed) * 21 + Math.sin(i * 1.9 + seed) * 7;
-        const rr = 46 + Math.sin(i * 1.3 + seed) * 12;
-        c.drawImage(sprite, x - rr, y - rr, rr * 2, rr * 2);
+        const p = duelCloudPoints[i];
+        if (!pass) {
+          p.x = -26 + i * 36 + Math.sin(t / 190 + i * 0.85 + seed) * 18;
+          p.dy = Math.sin(i * 0.72 + t / 150 + seed) * 21;
+          p.offset = Math.sin(i * 1.9 + seed) * 7;
+          p.r = 46 + Math.sin(i * 1.3 + seed) * 12;
+        }
+        const y = baseY + p.dy + p.offset;
+        c.drawImage(sprite, p.x - p.r, y - p.r, p.r * 2, p.r * 2);
       }
     }
     // Вертикальные «столбы» сияния
     c.save();
     c.translate(0, 96 + seed * 0.4);
     c.scale(0.42, 1.5);
+    c.globalAlpha = 0.045 * strength;
     for (let i = 0; i < 5; i++) {
       const x = (24 + i * 96) / 0.42 + Math.sin(t / 210 + i + seed) * 22;
-      c.globalAlpha = 0.045 * strength;
       duelDrawGlow(c, x, 0, 82, colorB);
     }
     c.restore();

@@ -1,3 +1,22 @@
+  // Небольшие детали сохраняем при прогреве, в обычном режиме оставляем вектор.
+  const duelPartCache = new Map();
+  function duelPart(c, key, x, y, w, h, paint, variant) {
+    if (!duelLightEffects && c === ctx) {
+      paint(c, variant);
+      return;
+    }
+    let cv = duelPartCache.get(key);
+    if (!cv) {
+      cv = document.createElement("canvas");
+      cv.width = w * 2;
+      cv.height = h * 2;
+      const g = cv.getContext("2d");
+      g.setTransform(2, 0, 0, 2, -2 * x, -2 * y);
+      paint(g, variant);
+      duelPartCache.set(key, cv);
+    }
+    c.drawImage(cv, x, y, w, h);
+  }
   // Блики снега, камня и льда в локальных координатах детали.
   function duelFrostPaint(c, key, top, bottom, highlight, middle, shade) {
     return duelBossPaint(c, key, () => {
@@ -130,23 +149,24 @@
       c.lineWidth = 1.4;
       c.strokeRect(t.gapX - 36, y - 11, 72, 22);
       c.restore();
+      c.save();
+      c.globalAlpha = 0.35 + pulse * 0.3;
+      c.strokeStyle = accent;
+      c.lineWidth = 2;
       for (let x = 18; x < DUEL_W; x += 46) {
         if (Math.abs(x - t.gapX) < 44) continue;
-        c.save();
-        c.globalAlpha = 0.35 + pulse * 0.3;
-        c.strokeStyle = accent;
-        c.lineWidth = 2;
         c.beginPath();
         c.moveTo(x, y - 8);
         c.lineTo(x + 5, y);
         c.lineTo(x, y + 8);
         c.stroke();
-        c.restore();
       }
+      c.restore();
     } else if (t.kind === "shards") {
+      const lineColor = duelHexToRgba(accent, 0.34 + 0.2 * pulse);
       for (let i = 0; i < cols.length; i++) {
         const x = duelClamp(cols[i], 22, DUEL_W - 22);
-        duelDashLine(c, x, 72, x, 540, duelHexToRgba(accent, 0.34 + 0.2 * pulse), 1.2, [4, 10], -frame * 1.6);
+        duelDashLine(c, x, 72, x, 540, lineColor, 1.2, [4, 10], -frame * 1.6);
         const drop = ((frame * 5 + i * 90) % 460);
         c.save();
         c.globalAlpha = 0.45;
@@ -222,19 +242,19 @@
         c.restore();
       }
     } else if (t.kind === "hail") {
+      c.save();
+      c.strokeStyle = accent;
+      c.lineWidth = 1;
+      c.setLineDash([3, 9]);
       for (let i = 0, x = 16; x < DUEL_W; x += 23, i++) {
         if (Math.abs(x - t.gapX) < 42) continue;
-        c.save();
         c.globalAlpha = 0.2 + 0.16 * Math.sin(frame / 7 + i);
-        c.strokeStyle = accent;
-        c.lineWidth = 1;
-        c.setLineDash([3, 9]);
         c.beginPath();
         c.moveTo(x, 66);
         c.lineTo(x, py);
         c.stroke();
-        c.restore();
       }
+      c.restore();
       c.save();
       c.fillStyle = "rgba(8,30,48,0.42)";
       c.fillRect(t.gapX - 42, py - 26, 84, 40);
